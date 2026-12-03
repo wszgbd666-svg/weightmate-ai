@@ -1,4 +1,4 @@
-import { bmi as calcBmi, fromDisplay, toDisplay, unitLabel, type ActivityLevel, type GoalType, type Sex, type UnitSystem } from '@weightmate/shared';
+import { bmi as calcBmi, deviceTimeZone, fromDisplay, unitLabel, type ActivityLevel, type GoalType, type Sex, type UnitSystem } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -50,6 +50,17 @@ export default function Onboarding() {
       setError(`${t('onboarding.birthDate')}: YYYY-MM-DD`);
       return;
     }
+    // Audit finding N4: a future or absurd date would silently produce a null BMR.
+    const born = new Date(`${birthDate}T00:00:00Z`);
+    const now = new Date();
+    if (Number.isNaN(born.getTime()) || born.getTime() > now.getTime()) {
+      setError(`${t('onboarding.birthDate')}: ${t('errors.outOfRange')}`);
+      return;
+    }
+    if (now.getUTCFullYear() - born.getUTCFullYear() > 120) {
+      setError(`${t('onboarding.birthDate')}: ${t('errors.outOfRange')}`);
+      return;
+    }
     if (goalType !== 'maintain' && (!targetKg || targetKg < 25 || targetKg > 350)) {
       setError(`${t('onboarding.targetWeight')}: ${t('errors.outOfRange')}`);
       return;
@@ -64,6 +75,8 @@ export default function Onboarding() {
         unitSystem,
         language,
         activityLevel: activity,
+        // Bug 10: the AI daily quota is evaluated on this timezone, server-side.
+        timezone: deviceTimeZone(),
       });
       await saveGoal({
         type: goalType,

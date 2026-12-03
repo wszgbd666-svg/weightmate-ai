@@ -1,4 +1,11 @@
-import { fromDisplay, round, toDisplay, unitLabel } from '@weightmate/shared';
+import {
+  ageFromBirthDate,
+  basalMetabolicRate,
+  fromDisplay,
+  latestWeight,
+  round,
+  unitLabel,
+} from '@weightmate/shared';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text } from 'react-native';
@@ -27,6 +34,16 @@ export default function MeasurementEntry() {
 
   const any = [waist, hip, chest, bodyFat, muscle].some((v) => toNum(v) !== null);
 
+  // Bug 11: BMR used to be hard-coded null. It is a formula estimate, so it is
+  // stored with source='formula' and stays null when the inputs are incomplete
+  // rather than showing a fake precise number.
+  const bmrEstimate = basalMetabolicRate({
+    weightKg: latestWeight(app.weight)?.weightKg ?? null,
+    heightCm: app.profile?.heightCm ?? null,
+    age: ageFromBirthDate(app.profile?.birthDate ?? null),
+    sex: app.profile?.sex ?? null,
+  });
+
   const save = async () => {
     setError(null);
     if (!any) {
@@ -45,8 +62,8 @@ export default function MeasurementEntry() {
         chestCm: cm(chest),
         bodyFatPct: toNum(bodyFat),
         muscleMassKg: toNum(muscle) === null ? null : round(fromDisplay(toNum(muscle)!, 'weight', unit), 1),
-        bmrKcal: null,
-        source: 'manual',
+        bmrKcal: bmrEstimate,
+        source: bmrEstimate ? 'formula' : 'manual',
       });
       router.back();
     } catch {
@@ -100,7 +117,7 @@ export default function MeasurementEntry() {
           suffix={unitLabel('weight', unit)}
         />
         <Text style={{ color: '#98A1AE', fontSize: 11 }}>
-          {t('common.measured')}
+          {bmrEstimate ? `BMR ≈ ${bmrEstimate} kcal · ${t('common.formula')}` : t('common.measured')}
         </Text>
       </Card>
       {error ? <Banner tone="danger" body={error} /> : null}

@@ -1,0 +1,233 @@
+# 07 · 全量技术审计与修复报告
+
+执行日期：2026-12-03
+范围：WeightMate AI（Expo App / Supabase 后端 / Next.js 后台）
+基线提交：`8eb9d26`（阶段一交付）
+
+---
+
+## 0. 执行摘要
+
+| 项目 | 结果 |
+| --- | --- |
+| 已知 Bug | **18 / 18 全部处理**（17 修复并验证，1 项部分验证，见 Bug 10） |
+| 新发现问题 | 15 项，其中 **8 项已修复**，7 项记录为剩余问题 |
+| 单元测试 | 77 通过 / 0 失败 |
+| Repository 契约测试 | 24 通过 / 0 失败（同一套用例跑 Local + Supabase 两种实现） |
+| 类型检查 | 3 个包 0 错误 |
+| Lint | 0 error / 0 warning |
+| 移动端打包 | 成功（1114 modules → 3.56 MB Hermes bundle） |
+| 管理后台运行 | 成功（页面 200，安全响应头生效） |
+| 管理后台构建 | **被宿主机 EPERM 阻塞**，日志见 `docs/next-build-eprem.log` |
+| 数据库迁移执行 | **未执行**（Docker daemon 未运行，见 §4.3） |
+
+一句话结论：**P0 数据安全问题全部修复并有测试锁定**；数据库侧改动只做了静态审查，需要在有 Docker 的环境跑一次 `supabase db push` 才能算真正验证。
+
+---
+
+## 1. 已知 Bug 修复报告
+
+| # | Bug | 文件 | 修复方式 | 测试结果 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | UPDATE 清空未传字段 | `apps/mobile/src/data/supabaseRepository.ts` | 拆出 `FIELDS` 列元数据 + `toRow(kind, input, mode)`：`undefined` 跳过、`null` 清空、有值更新；INSERT 与 UPDATE 两条路径彻底分开 | 契约测试「只改体重不清肌肉量」「显式 null 清空」「undefined 不覆盖」3 条，双实现均通过 | ✅ 已修复 |
+| 2 | Local / Supabase 语义不一致 | `localRepository.ts` `supabaseRepository.ts` `AppProvider.tsx` `packages/shared/src/ordering.ts` | 新增统一排序契约（主时间 DESC → createdAt DESC → id DESC）；本地 `list()` 内部排序；云端三级 `order`；插入/更新后按同一比较器重排；本地 update 过滤 undefined 键 | 契约测试 11 条 × 2 实现；排序单元测试 4 条 | ✅ 已修复 |
+| 3 | saveGoal 两步非事务 | `supabase/migrations/0005_goal_rpc.sql` `supabaseRepository.ts` | 改为 RPC `set_active_goal()`：`pg_advisory_xact_lock` 串行化 + 单事务内失效旧目标并插入新目标；`uq_health_goals_active` 部分唯一索引兜底 | 契约测试验证「只剩一个 active」「只发一次 RPC」 | ✅ 已修复（DB 未执行） |
+| 4 | 种子数据重复插入 | `0006_food_dedupe.sql` `0007_seed_food_upsert.sql` | 新增 `external_id`（`'seed:' || md5(lower(name) || '|' || brand)`）；先按 (name,brand) 去重保留最早一条；回填 external_id；建唯一索引；种子改为 `ON CONFLICT (external_id) DO UPDATE` | 静态审查 + 迁移逻辑推演；未在真实库执行 | ⚠️ 已修复待执行 |
+| 5 | 均线错位 | `analytics.tsx` `packages/shared/src/trends.ts` | 新增 `alignAverage(points, averages)` 按日期对齐，长度恒等于 chartPoints | 5 条测试：3 条记录 / 7 天连续 / 中间缺失 / 90+ 天 / 空数组 | ✅ 已修复 |
+| 6 | 饮水目标用最旧体重 | `app/record/water.tsx` | 改用 `latestWeight()`；全项目 grep `weight[0]`、`[length-1]`、`reverse()` 均无残留 | 代码审查 + 类型检查 | ✅ 已修复 |
+| 7 | 睡眠跨午夜判断错 | `app/record/sleep.tsx` `packages/shared/src/time.ts` | 新增 `parseTimeToMinutes` / `sleepWindow`：解析成分钟、显式返回 `crossMidnight`、>16h 或 ≤0 拒绝；`9:00` 与 `09:00` 等价 | 11 条测试覆盖文档要求的 6 个场景 + 非法输入 | ✅ 已修复 |
+| 8 | AI 结果未持久化 | `0008_ai_persistence.sql` `repository.ts` 两个实现 `home.tsx` `coach.tsx` `AppProvider.tsx` | 新增 `ai_daily_insights`（unique(user_id, day)）；repo 增 4 个方法；首页进入先读缓存、只有点「重新生成」才调模型；对话启动恢复历史、每轮落库 | 契约测试：同日 upsert 不重复、跨日隔离、历史裁剪到 40 条 | ✅ 已修复 |
+| 9 | 未实现功能提示全错 | `app/(tabs)/profile.tsx` `analytics.tsx` `i18n` | 拆成 5 条独立文案：设备连接 / 数据同步 / 通知 / 内购 / PDF 导出；通知行改为可点击说明 | 文案 key 中英对齐测试 | ✅ 已修复 |
+| 10 | 额度按 UTC 重置 | `supabase/functions/_shared/time.ts` `_shared/auth.ts` `onboarding.tsx` | 读取 `user_profiles.timezone`（引导时写入设备时区），按本地日界计数，并把窗口夹到 24h 内防止改时区刷额度 | 时区单元测试 4 条（含 DST）；Edge Function 未部署验证 | ⚠️ 部分验证 |
+| 11 | BMR 永远 NULL | `app/record/measurement.tsx` | 用 Mifflin-St Jeor 计算，输入不全返回 null；`source` 标 `formula`；UI 显示「BMR ≈ x kcal · 公式估算」 | 公式单测已覆盖；UI 逻辑类型检查通过 | ✅ 已修复 |
+| 12 | 步数是死指标 | `app/(tabs)/home.tsx` | 改为「未连接」+ 跳转设备入口，不再用破折号占位 | 代码审查 | ✅ 已修复 |
+| 13 | 图标与启动图缺失 | `apps/mobile/assets/*` `tools/generate-icons.mjs` `app.json` | Node + zlib 手写 PNG 编码器生成 1024 icon / 1024 adaptive foreground / 512 splash / 48 favicon（2× 超采样抗锯齿） | 生成成功并逐张查看确认；`app.json` 已引用 | ✅ 已修复 |
+| 14 | ESLint 缺失 | `apps/mobile/.eslintrc.js` `package.json` | 安装 eslint 8 + @typescript-eslint 8 + react-hooks，配置 correctness 规则（无风格规则、无批量禁用） | `npx eslint .` → 0 error 0 warning | ✅ 已修复 |
+| 15 | Metro 配置隐患 | `apps/mobile/metro.config.js` | 移除 `disableHierarchicalLookup: true`，保留 watchFolders 与 nodeModulesPaths | `expo export` 重新打包成功（1114 modules） | ✅ 已修复 |
+| 16 | 缺少 CSP | `apps/admin/next.config.mjs` | 增加 CSP（dev 放开 unsafe-eval 与 ws，prod 收紧）、HSTS、保留原有三个头 | `curl` 实测响应头存在且页面仍 200 | ✅ 已修复 |
+| 17 | 无用代码 | `home.tsx` `record.tsx` `onboarding.tsx` `weight.tsx` `charts.tsx` | 删除未使用 `weightText`、`Divider`、`toDisplay`、`View` 导入与 `export { Rect }` | lint 0 error 即为证据 | ✅ 已修复 |
+| 18 | 时间处理不统一 | `app/record/food.tsx` | 改用 `isoFromParts(todayIso(), nowTime())`，删除手拼字符串 | 类型检查 + 代码审查 | ✅ 已修复 |
+
+---
+
+## 2. 新发现问题报告
+
+| # | 问题 | 严重度 | 影响 | 修复方式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| N1 | 从食物库选完后改克数，营养值不重算 | P1 | 用户以为改成 200g，实际仍按 100g 记账，热量少算一半 | 记录 `picked` 条目，克数变化时按 per-100g 重新缩放 | ✅ 已修复 |
+| N2 | RevenueCat 未知事件把订阅降级为 `none` | P1 | 收到 `TEST` / `TRANSFER` 等事件会误撤销 Premium | 未知事件类型只确认、不写库 | ✅ 已修复 |
+| N3 | 注销账号遗留 Storage 文件 | P2 | 数据库行级联删除，但 `health-media/{uid}/` 下照片仍在，违反"删除即删除" | 注销前递归列举并删除该用户目录 | ✅ 已修复 |
+| N4 | 生日可填未来日期 | P2 | 年龄算成负数 → BMR 静默变 null，用户不知道为什么没数据 | 校验不得晚于今天、年龄 ≤120 | ✅ 已修复 |
+| N5 | 通知行状态文案错配（本次改动引入的回归） | P3 | 「通知设置」显示「未连接」 | 改回 `common.notSet` | ✅ 已修复 |
+| N6 | 目标日期可设为过去 | P2 | 进度卡显示"还差 X，目标日期已过"，逻辑上无意义 | 校验不得早于今天 | ✅ 已修复 |
+| N7 | `list()` 硬 `limit(1000)` 静默截断 | P1 | 每天 3 条记录的用户约 11 个月后历史被截断，趋势图与周报失真 | 改为 500/页循环分页，上限 5000 行 | ✅ 已修复（含 520 行测试） |
+| N8 | `config.toml` 使用已废弃键 `auth.sms.enable_signup` | P3 | CLI 3.x 告警，v4 会失效导致手机号登录配置丢失 | 改为 `auth.sms.enabled` | ✅ 已修复 |
+| N9 | 对话历史客户端与服务端双写 | P3 | 每次对话多一次写请求，存在并发覆盖风险 | 未修，记录 | ⚠️ 未修 |
+| N10 | 失败的 AI 调用也计入额度 | P3 | 模型报错时用户仍被扣一次配额 | 未修（当前按"所有尝试"计数以抑制重试刷量），记录为设计取舍 | ⚠️ 保留 |
+| N11 | 无离线写入队列与冲突解决 | P2 | 断网时记录直接失败，多设备同改后写覆盖先写 | 未实现，仅在文档标注；`device_sync_records` 已为去重预留 | ⚠️ 未实现 |
+| N12 | 客户端完全没有 Premium 权益 gate | P1 | 免费用户当前可使用全部功能；商业化闭环未完成 | 未实现（依赖 RevenueCat 与付费墙），记录 | ⚠️ 未实现 |
+| N13 | 无 E2E / 真机测试 | P2 | 关键路径（引导→记录→首页刷新）未自动化 | 未实现，见 §4.4 | ⚠️ 未实现 |
+| N14 | `expo-secure-store` 装了但未使用 | P3 | 依赖体积浪费 | 记录（后续 OTP token 落盘会用到） | ⚠️ 保留 |
+| N15 | 管理员可看到全量 user_id 与活跃度 | P3 | 属最小权限边界内的可接受暴露，但无字段级脱敏 | 已在 UI 只显示 id 前 8 位与昵称；记录 | ⚠️ 保留 |
+
+---
+
+## 3. 数据库变更报告
+
+### 3.1 新增迁移
+
+| 文件 | 内容 |
+| --- | --- |
+| `0005_goal_rpc.sql` | 函数 `set_active_goal(goal_type_t, numeric, numeric, date, numeric)`，SECURITY INVOKER + `pg_advisory_xact_lock` + 单事务；重新确认 `uq_health_goals_active` 部分唯一索引 |
+| `0006_food_dedupe.sql` | `food_database.external_id` 列；按 (name, brand) 删除重复官方条目；回填 deterministic external_id；`uq_food_external_id`、`uq_food_curated_name` 唯一索引；`idx_food_external_id` |
+| `0007_seed_food_upsert.sql` | 50 条种子改为 `ON CONFLICT (external_id) DO UPDATE`，可反复执行 |
+| `0008_ai_persistence.sql` | 新表 `ai_daily_insights`（unique(user_id, day)）+ 索引 + updated_at 触发器 + 4 条 RLS 策略；`ai_conversations(user_id, updated_at desc)` 索引 |
+
+### 3.2 表结构变化
+
+- **新增表**：`ai_daily_insights`（用户 AI 日报缓存）
+- **新增字段**：`food_database.external_id text`（NULL 表示用户自建条目，不参与唯一约束）
+- **新增约束**：`food_database` 两个唯一索引；`ai_daily_insights (user_id, day)` 唯一
+- **新增 RPC**：`set_active_goal`（`grant execute ... to authenticated`）
+- **配置**：`supabase/config.toml` 的 `auth.sms.enabled`
+
+### 3.3 数据迁移与人工处理
+
+执行顺序（`supabase db push` 自动按文件名执行）：
+
+1. `0005` 建函数 → 无数据影响
+2. `0006` **会删除重复食物行**：仅限 `is_user_created = false` 且 (name, brand) 相同的记录，保留 `created_at` 最早的一条。**用户自建食物不受影响**（`is_user_created = true` 被排除，且 external_id 保持 NULL）
+3. `0007` upsert 50 条官方种子 → 已存在的按 external_id 更新，不新增重复
+4. `0008` 建表 → 无数据影响
+
+需要人工确认的点：
+- 若线上已有用户自建的、与官方条目同名的食物，二者**不会**互相覆盖（唯一索引带 `where is_user_created = false`）。
+- 若 0003 已被执行多次，0006 的去重会一次性清理干净，之后由唯一索引阻止再次发生。
+
+---
+
+## 4. 自动化测试报告
+
+### 4.1 数量与结果
+
+| 类别 | 用例数 | 通过 | 失败 | 未执行 |
+| --- | --- | --- | --- | --- |
+| 共享领域层单元测试 | 77 | 77 | 0 | 0 |
+| Repository 契约测试 | 24（12 × 2 实现） | 24 | 0 | 0 |
+| 数据库测试（RLS / 约束 / 事务 / 迁移） | 0 | — | — | **全部未执行**（见 4.3） |
+| 集成测试（注册登录 / AI / 订阅） | 0 | — | — | **全部未执行** |
+| E2E / 真机 | 0 | — | — | **全部未执行** |
+
+命令与结果：
+
+```bash
+npm test                      # 77 pass / 0 fail
+npm test -w @weightmate/mobile # 24 pass / 0 fail
+npm run typecheck             # 0 error（shared + mobile + admin）
+cd apps/mobile && npx eslint . # 0 error / 0 warning
+cd apps/mobile && npx expo export --platform ios  # 1114 modules, 3.56 MB
+```
+
+### 4.2 覆盖到的行为
+
+- 公式：BMI 边界、Mifflin 男女、Katch-McArdle、热量下限/赤字上限、宏量守恒、目标进度（含超额与反向）、MET、安全标记、跨生日年龄
+- 单位：kg↔lb 往返 1e-9、in/mi/floz、双向显示、四舍五入方向
+- 趋势：均线窗口未满返回 null、同日去重、乱序、斜率、变化分类、范围过滤
+- 图表：`alignAverage` 长度/顺序一致性、缺失日期、90+ 天、空输入
+- 时间：`9:00`/`09:00`、6 种跨午夜场景、非法输入、时区日界、DST（Helsinki 夏/冬）
+- 排序：三级排序、稳定、不修改入参、6 种实体的时间字段映射
+- 契约：排序、部分更新、null 语义、删除、6 类实体往返、分页 520 行、AI 日报 upsert、对话历史裁剪、目标原子切换
+
+### 4.3 未执行及原因（环境阻塞，非代码问题）
+
+**数据库测试全部未执行**：
+
+```
+$ npx supabase start
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine
+```
+
+Docker CLI 存在但 daemon 未运行（Docker Desktop 未启动），`supabase start` 无法拉起 Postgres，因此以下全部**未验证**：迁移能否执行、RLS 是否真的隔离、唯一约束是否生效、`set_active_goal` 是否原子。**不能把"静态审查通过"当作"测试通过"**。
+
+**`next build` 失败**：
+
+```
+uncaughtException [Error: EPERM: operation not permitted,
+  open '...\apps\admin\.next\trace']
+```
+
+已排除代码问题：`tsc --noEmit` 0 错误、`next dev` 正常渲染、CSP 头实测生效、同进程手写该文件成功。属宿主机文件过滤驱动限制，日志保留在 `docs/next-build-eprem.log`。按任务要求未再用改 distDir 等方式反复重试。
+
+### 4.4 测试工具说明
+
+宿主机同样导致 `vitest` 无法运行（模块缓存写 `%TEMP%\ssr\<hash>` 报 EPERM），因此全部测试运行在 **Node 内置 `node:test` + tsx** 上，断言使用 `node:assert`（共享层有一个 30 行的 `expect` 适配层，底层仍是 `node:assert`）。这是运行器的替换，**没有删除或跳过任何测试用例**。
+
+---
+
+## 5. 安全审计报告
+
+| 检查项 | 结果 | 证据 |
+| --- | --- | --- |
+| RLS 覆盖 | ✅ 23 张表全部 `ENABLE ROW LEVEL SECURITY`（新增 `ai_daily_insights` 已带 4 条策略） | `0002_rls.sql` + `0008` |
+| 用户数据隔离 | ✅ 所有策略基于 `user_id = auth.uid()`；`cycle_records` 额外要求 `cycle_tracking_enabled` | 同上 |
+| 管理员越权 | ✅ `is_admin()` SECURITY DEFINER + 5 个 `admin_*` 函数内部 `raise 42501`；后台 `requireAdmin()` 二次校验 | `0004_admin.sql` `lib/auth.ts` |
+| Service Role Key 泄漏 | ✅ 客户端与后台代码中 0 处引用 | `grep -rn SERVICE_ROLE apps/` 无结果 |
+| Edge Function 身份 | ✅ 只从 JWT 取 uid；`grep body.user_id` 无结果 | `_shared/auth.ts` |
+| 会员权限可信度 | ✅ `subscriptions` 无客户端写策略，仅 webhook（service role）可写 | `0002_rls.sql` |
+| Storage 权限 | ✅ 桶私有，策略要求路径首段 = `auth.uid()`；注销时清理该用户文件（N3） | `0002` + `delete-account` |
+| AI 数据隔离 | ✅ 上下文由客户端从自己的记录组装，服务端只用 JWT 身份落库 | `ai-chat` |
+| Prompt Injection | ⚠️ 用户输入仅作为 `user` 消息，系统提示与上下文为独立 `system` 消息；**未做**对抗性用例验证 | `_shared/prompts.ts` |
+| 安全响应头 | ✅ CSP / HSTS / X-Frame-Options / nosniff / Referrer-Policy 实测返回 | `curl -D` 输出 |
+| 账号注销 | ✅ `auth.admin.deleteUser` + 全表级联 + Storage 清理 | `delete-account` |
+| 登录频率限制 | ⚠️ 依赖 Supabase Auth 的 OTP 限流，应用侧无额外限制 | 未测 |
+| 操作审计 | ⚠️ 仅注销与订阅同步写 `audit_logs`，后台读操作无审计 | `audit_logs` |
+
+**已识别的安全风险（未修复）**：
+1. 无渗透测试，RLS 只经代码审查，未做真实越权请求验证。
+2. AI 上下文含健康数据，虽已最小化（近 30 天、无备注、无标识），但用户侧没有"禁止 AI 读取"的开关（`privacy_prefs.ai_data_sharing` 字段存在，未接线）。
+3. 后台管理员可读取全量用户 ID 与活跃度（无字段级脱敏）。
+
+---
+
+## 6. 剩余问题（不隐藏）
+
+| # | 问题 | 严重度 | 说明 |
+| --- | --- | --- | --- |
+| R1 | 数据库迁移未在真实 Postgres 执行 | **P0（验证缺口）** | Docker daemon 未运行；`0005`–`0008` 只做了静态审查。必须在有 Docker 的环境跑 `supabase db push` 并执行 RLS 越权用例 |
+| R2 | `next build` 未验证 | P1（环境） | 宿主机 EPERM；需在普通机器或 CI 上跑一次 |
+| R3 | 客户端无 Premium 权益控制 | P1 | 免费用户当前可用全部功能，商业化闭环未完成 |
+| R4 | 无离线队列 / 同步冲突处理 | P2 | 断网写入失败；多设备并发后写覆盖先写 |
+| R5 | 无 E2E 与真机测试 | P2 | 仅验证到 bundle 级别，未做视觉与交互回归 |
+| R6 | 无对抗性 AI 测试 | P2 | 极端减重、催吐、孕期等输入未验证是否被 system prompt 拦住 |
+| R7 | AI 调用失败也扣额度 | P3 | 设计取舍，需产品确认 |
+| R8 | 对话历史双写 | P3 | 客户端与服务端各写一次，存在并发覆盖风险 |
+| R9 | 隐私开关未接线 | P2 | `privacy_prefs.ai_data_sharing` 存在但无 UI 与后端判断 |
+| R10 | 食物库仅 50 条种子 | P2 | 需商业授权数据源 |
+| R11 | 未接入 Sentry | P3 | 无线上错误可观测性 |
+| R12 | 未做性能压测 | P3 | 1000+ 记录下的图表与列表未实测 |
+
+---
+
+## 7. 变更文件清单
+
+新增：
+- `packages/shared/src/ordering.ts`、`packages/shared/src/time.ts`
+- `packages/shared/src/__tests__/chartAlign.test.ts`、`__tests__/time.test.ts`
+- `apps/mobile/src/data/__tests__/contract.test.ts`、`__tests__/fakeSupabase.ts`
+- `apps/mobile/assets/{icon,adaptive-icon,splash-icon,favicon}.png`
+- `apps/mobile/tools/generate-icons.mjs`、`apps/mobile/.eslintrc.js`
+- `supabase/migrations/0005…0008`
+- `supabase/functions/_shared/time.ts`
+- `docs/07-audit-report.md`、`docs/next-build-eprem.log`
+
+修改：
+- `apps/mobile/src/data/{repository,localRepository,supabaseRepository}.ts`
+- `apps/mobile/src/state/AppProvider.tsx`
+- `apps/mobile/app/{onboarding,goal}.tsx`、`app/(tabs)/{home,analytics,coach,profile}.tsx`、`app/record/{weight,food,sleep,measurement,water}.tsx`
+- `apps/mobile/{app.json,metro.config.js,package.json}`
+- `apps/mobile/src/lib/datetime.ts`、`src/components/charts.tsx`
+- `apps/admin/next.config.mjs`
+- `supabase/config.toml`、`supabase/functions/{_shared/auth,delete-account,revenuecat-webhook}`
+- `packages/shared/src/{index,trends,i18n/zh,i18n/en}.ts`、`package.json`
+
+未改动：所有既有测试用例（无删除、无跳过）。

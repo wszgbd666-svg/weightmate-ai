@@ -8,7 +8,7 @@ import { CameraIcon } from '../../src/components/icons';
 import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { AIError, estimateFoodFromPhoto, estimateFoodFromText } from '../../src/lib/ai';
-import { nowTime, todayIso } from '../../src/lib/datetime';
+import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
 import { scalePer100g, searchFoodDatabase, type FoodSearchResult } from '../../src/lib/foodDb';
 import { mealKey, MEAL_ORDER } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
@@ -47,6 +47,21 @@ export default function FoodEntry() {
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<FoodSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  /** Remembered so changing the portion re-scales the macros (audit finding N1). */
+  const [picked, setPicked] = useState<FoodSearchResult | null>(null);
+
+  const changeGrams = (next: string) => {
+    setGrams(next);
+    if (!picked) return;
+    const g = Number(next.replace(',', '.')) || 0;
+    if (g <= 0) return;
+    const scaled = scalePer100g(picked, g);
+    setKcal(String(scaled.kcal));
+    setProtein(String(scaled.proteinG));
+    setCarbs(String(scaled.carbsG));
+    setFat(String(scaled.fatG));
+    setFiber(String(scaled.fiberG));
+  };
 
   const applyEstimate = (est: {
     name: string;
@@ -145,6 +160,7 @@ export default function FoodEntry() {
     setFiber(String(scaled.fiberG));
     setSource('database');
     setConfidence(null);
+    setPicked(item);
     setResults(null);
   };
 
@@ -156,9 +172,16 @@ export default function FoodEntry() {
       setError(t('errors.required'));
       return;
     }
+    // Bug 18: one time helper for the whole app. Building "2026-12-03T22:00:00"
+    // by hand is parsed inconsistently across engines.
+    const consumedAt = isoFromParts(todayIso(), nowTime());
+    if (!consumedAt) {
+      setError(t('errors.invalidInput'));
+      return;
+    }
     try {
       await app.addRecord('food', {
-        consumedAt: new Date(`${todayIso()}T${nowTime()}:00`).toISOString(),
+        consumedAt,
         mealType: meal,
         name: name.trim(),
         quantityG: toNum(grams),
@@ -293,7 +316,7 @@ export default function FoodEntry() {
         <TextField
           label={t('record.quantity')}
           value={grams}
-          onChangeText={setGrams}
+          onChangeText={changeGrams}
           keyboardType="decimal-pad"
           suffix="g"
         />

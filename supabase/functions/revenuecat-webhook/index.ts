@@ -40,7 +40,12 @@ Deno.serve(async (req) => {
     const appUserId: string | undefined = event?.app_user_id;
     if (!appUserId) return error('app_user_id_missing', 400);
 
-    const status = STATUS_MAP[String(event?.type)] ?? 'none';
+    const status = STATUS_MAP[String(event?.type)];
+    if (!status) {
+      // Unknown/irrelevant event (e.g. TEST, TRANSFER, INVOICE_ISSUANCE): acknowledge
+      // but never write. Mapping it to 'none' would silently revoke Premium.
+      return json({ received: true, ignored: String(event?.type ?? 'unknown') });
+    }
     const entitlement =
       event?.entitlement_id ?? event?.entitlement_ids?.[0] ?? 'premium';
 

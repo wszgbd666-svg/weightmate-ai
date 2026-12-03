@@ -43,8 +43,10 @@ export default function ProfileScreen() {
     }
   };
 
-  const notImplemented = (feature: string) => {
-    Alert.alert(feature, t('sub.notConfigured'));
+  // Bug 9: every unimplemented entry explains its own reason instead of all of
+  // them claiming "subscription not configured".
+  const notImplemented = (title: string, message: string) => {
+    Alert.alert(title, message);
   };
 
   return (
@@ -190,7 +192,10 @@ export default function ProfileScreen() {
           </Row>
         </Pressable>
         <Divider />
-        <Pressable onPress={() => notImplemented(t('profile.devices'))} style={{ paddingVertical: 8 }}>
+        <Pressable
+          onPress={() => notImplemented(t('profile.devices'), t('profile.notImplementedDevices'))}
+          style={{ paddingVertical: 8 }}
+        >
           <Row>
             <View>
               <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.devices')}</Text>
@@ -221,8 +226,14 @@ export default function ProfileScreen() {
             <Text style={{ color: c.textSecondary, fontSize: 11 }}>{isRevenueCatConfigured ? 'RC' : '—'}</Text>
           </View>
         </Row>
-        <Button label={t('sub.upgrade')} onPress={() => notImplemented(t('sub.upgrade'))} />
-        <Pressable onPress={() => notImplemented(t('sub.restore'))} style={{ alignItems: 'center' }}>
+        <Button
+          label={t('sub.upgrade')}
+          onPress={() => notImplemented(t('sub.upgrade'), t('profile.notImplementedPurchases'))}
+        />
+        <Pressable
+          onPress={() => notImplemented(t('sub.restore'), t('profile.notImplementedPurchases'))}
+          style={{ alignItems: 'center' }}
+        >
           <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('sub.restore')}</Text>
         </Pressable>
         <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('sub.notConfigured')}</Text>
@@ -236,7 +247,13 @@ export default function ProfileScreen() {
         </Row>
         <Row style={{ paddingVertical: 4 }}>
           <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.notifications')}</Text>
-          <Text style={{ color: c.textTertiary, fontSize: 12 }}>{t('common.notSet')}</Text>
+          <Pressable
+            onPress={() =>
+              notImplemented(t('profile.notifications'), t('profile.notImplementedNotifications'))
+            }
+          >
+            <Text style={{ color: c.textTertiary, fontSize: 12 }}>{t('common.notSet')}</Text>
+          </Pressable>
         </Row>
         <Divider />
         <Button label={t('auth.signOut')} variant="secondary" onPress={() => void app.signOut().then(() => router.replace('/'))} />

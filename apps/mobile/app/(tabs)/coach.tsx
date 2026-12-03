@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@weightmate/shared';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -33,6 +33,22 @@ export default function CoachScreen() {
 
   const suggestions = [t('coach.suggestion1'), t('coach.suggestion2'), t('coach.suggestion3'), t('coach.suggestion4')];
 
+  // Bug 8: restore the transcript so closing the app does not lose the conversation.
+  const loadChatHistory = app.loadChatHistory;
+  useEffect(() => {
+    let alive = true;
+    void loadChatHistory()
+      .then((history) => {
+        if (alive && history.length > 0) setMessages(history);
+      })
+      .catch(() => {
+        // History is a convenience, never a blocker.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [loadChatHistory]);
+
   const send = async (text: string) => {
     const content = text.trim();
     if (!content || busy) return;
@@ -64,16 +80,16 @@ export default function CoachScreen() {
         messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
         context,
       });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          content: result.content,
-          createdAt: new Date().toISOString(),
-          kind: 'text',
-        },
-      ]);
+      const answer: ChatMessage = {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        content: result.content,
+        createdAt: new Date().toISOString(),
+        kind: 'text',
+      };
+      setMessages((prev) => [...prev, answer]);
+      // Persist the turn so the next launch can restore it.
+      await app.saveChatHistory([...nextMessages, answer]);
     } catch (e) {
       const message =
         e instanceof AIError && e.code === 'not_configured'

@@ -9,7 +9,7 @@ import {
   type RangeKey,
 } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LegendDot, LineChart } from '../../src/components/charts';
 import {
@@ -43,8 +43,28 @@ export default function HomeScreen() {
   const unit = app.profile?.unitSystem ?? 'metric';
   const [range, setRange] = useState<RangeKey>('7d');
   const [advice, setAdvice] = useState<string | null>(null);
+  const [adviceAt, setAdviceAt] = useState<string | null>(null);
   const [adviceState, setAdviceState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [adviceError, setAdviceError] = useState<string | null>(null);
+
+  // Bug 8: read today's cached insight instead of re-billing the model on every
+  // visit. The cache is keyed by local date, so it refreshes naturally tomorrow.
+  const loadDailyInsight = app.loadDailyInsight;
+  useEffect(() => {
+    let alive = true;
+    void loadDailyInsight(d.today)
+      .then((cached) => {
+        if (!alive || !cached) return;
+        setAdvice(cached.content);
+        setAdviceAt(cached.generatedAt);
+      })
+      .catch(() => {
+        // A cache miss must never block the dashboard.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [d.today, loadDailyInsight]);
 
   const avgByDate = useMemo(() => {
     const map = new Map<string, number | null>();
@@ -62,7 +82,6 @@ export default function HomeScreen() {
     return { points, average };
   }, [d.series, range, unit, avgByDate]);
 
-  const weightText = d.latest ? formatMeasure(d.latest.weightKg, 'weight', unit) : null;
   const deltaText =
     d.weightDeltaKg === null ? null : formatDelta(d.weightDeltaKg, 'weight', unit);
 
@@ -82,7 +101,9 @@ export default function HomeScreen() {
       });
       const result = await generateDailyInsight(context);
       setAdvice(result.content);
+      setAdviceAt(new Date().toISOString());
       setAdviceState('idle');
+      await app.saveDailyInsight({ day: d.today, content: result.content, model: result.model });
     } catch (e) {
       setAdviceState('error');
       setAdviceError(e instanceof AIError && e.code === 'not_configured' ? t('coach.notConfigured') : t('errors.generic'));
@@ -329,7 +350,23 @@ export default function HomeScreen() {
       <SectionHeader title={t('home.todayActivity')} action={t('record.title')} onAction={() => router.push('/(tabs)/record')} />
       <Card>
         <Row style={{ gap: spacing.md }}>
-          <StatTile label={t('home.steps')} value={d.activity.steps !== null ? `${d.activity.steps}` : '—'} empty={d.activity.steps === null} />
+          {/* Bug 12: no step source is connected, so this must say so instead of
+              showing a permanent dash in a prime dashboard slot. */}
+          <Pressable
+            onPress={() => router.push('/(tabs)/profile')}
+            style={{ flex: 1, gap: 2 }}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: c.textTertiary, fontSize: 12, fontWeight: '500' }}>
+              {t('home.steps')}
+            </Text>
+            <Text style={{ color: c.textTertiary, fontSize: 14, fontWeight: '600' }}>
+              {d.activity.steps !== null ? `${d.activity.steps}` : t('home.stepsNotConnected')}
+            </Text>
+            <Text style={{ color: c.accent, fontSize: 11, fontWeight: '600' }}>
+              {t('profile.devices')} ›
+            </Text>
+          </Pressable>
           <StatTile label={t('home.exerciseTime')} value={`${d.activity.exerciseMin}`} unit="min" />
         </Row>
         <Divider />
@@ -400,9 +437,19 @@ export default function HomeScreen() {
             {t('coach.dataUsed', { days: d.dataDays })}
           </Text>
         )}
+        {adviceAt ? (
+          <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+            {t('home.insightCached', {
+              time: new Date(adviceAt).toLocaleTimeString(language === 'zh' ? 'zh-CN' : 'en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            })}
+          </Text>
+        ) : null}
         {adviceError ? <Banner tone="warning" body={adviceError} /> : null}
         <Button
-          label={advice ? t('common.retry') : t('home.generate')}
+          label={advice ? t('home.regenerate') : t('home.generate')}
           variant={advice ? 'secondary' : 'primary'}
           onPress={() => void generate()}
           loading={adviceState === 'loading'}

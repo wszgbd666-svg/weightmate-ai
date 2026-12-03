@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "tsx --test src/__tests__/*.test.ts",
+    "test": "tsx --test src/__tests__/formulas.test.ts src/__tests__/units.test.ts src/__tests__/trends.test.ts src/__tests__/i18n.test.ts src/__tests__/chartAlign.test.ts src/__tests__/time.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

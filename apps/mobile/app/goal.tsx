@@ -41,8 +41,22 @@ export default function GoalScreen() {
 
   const canSave = type === 'maintain' ? current !== null : targetKg !== null && !consistencyError;
 
+  // Audit finding N6: a target date in the past makes the progress card meaningless.
+  const dateError = (() => {
+    if (!targetDate) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return t('errors.invalidInput');
+    const parsed = new Date(`${targetDate}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return t('errors.invalidInput');
+    if (parsed.getTime() < Date.now() - 86_400_000) return t('errors.outOfRange');
+    return null;
+  })();
+
   const save = async () => {
     setError(null);
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     if (!canSave) {
       setError(consistencyError ?? t('errors.required'));
       return;
@@ -121,6 +135,7 @@ export default function GoalScreen() {
           value={targetDate}
           onChangeText={setTargetDate}
           placeholder="2026-12-31"
+          error={dateError}
         />
       </Card>
 

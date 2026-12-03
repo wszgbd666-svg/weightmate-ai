@@ -1,7 +1,15 @@
-import type { Draft, EntityKind, EntityMap, HealthGoal, Profile } from '@weightmate/shared';
+import type { ChatMessage, Draft, EntityKind, EntityMap, HealthGoal, Profile } from '@weightmate/shared';
 
 export type ProfilePatch = Partial<Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>>;
 export type GoalInput = Omit<HealthGoal, 'id' | 'userId' | 'createdAt' | 'updatedAt'>;
+
+/** One cached AI daily insight per user per calendar day. */
+export interface DailyInsightRecord {
+  day: string;
+  content: string;
+  model: string | null;
+  generatedAt: string;
+}
 
 /**
  * One contract, two implementations (local device storage / Supabase Postgres).
@@ -17,6 +25,12 @@ export interface HealthRepository {
   insert<K extends EntityKind>(kind: K, draft: Draft<EntityMap[K]>): Promise<EntityMap[K]>;
   update<K extends EntityKind>(kind: K, id: string, patch: Partial<EntityMap[K]>): Promise<EntityMap[K]>;
   remove(kind: EntityKind, id: string): Promise<void>;
+
+  /** Cached AI output — reading it must never call the model again. */
+  loadDailyInsight(day: string): Promise<DailyInsightRecord | null>;
+  saveDailyInsight(input: { day: string; content: string; model: string | null }): Promise<DailyInsightRecord>;
+  loadChatHistory(): Promise<ChatMessage[]>;
+  saveChatHistory(messages: ChatMessage[]): Promise<void>;
 }
 
 export const TABLE_BY_KIND: Record<EntityKind, string> = {

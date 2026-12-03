@@ -1,11 +1,11 @@
-import { minutesToDuration } from '@weightmate/shared';
+import { minutesToDuration, sleepWindow } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
 import { Banner, Card, Row, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
-import { isoDateOffset, isoFromParts, sleepDurationMin, todayIso } from '../../src/lib/datetime';
+import { isoDateOffset, isoFromParts, todayIso } from '../../src/lib/datetime';
 import { useApp } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme';
 
@@ -20,18 +20,19 @@ export default function SleepEntry() {
   const [quality, setQuality] = useState(3);
   const [error, setError] = useState<string | null>(null);
 
-  const duration = sleepDurationMin(bedtime, wake);
-  const canSave = duration !== null && duration > 30;
+  // Bug 7: parsed minutes, not string comparison — '9:00' vs '07:00' is a trap.
+  const window = sleepWindow(bedtime, wake);
+  const duration = window?.minutes ?? null;
+  const canSave = duration !== null;
 
   const save = async () => {
     setError(null);
-    if (duration === null) {
+    if (!window) {
       setError('HH:mm');
       return;
     }
     const wakeAt = isoFromParts(todayIso(), wake);
-    // Bedtime after wake time means the sleep started the previous evening.
-    const sleepDate = bedtime > wake ? isoDateOffset(-1) : todayIso();
+    const sleepDate = window.crossMidnight ? isoDateOffset(-1) : todayIso();
     const sleepAt = isoFromParts(sleepDate, bedtime);
     if (!wakeAt || !sleepAt) {
       setError('HH:mm');
@@ -41,7 +42,7 @@ export default function SleepEntry() {
       await app.addRecord('sleep', {
         sleepAt,
         wakeAt,
-        durationMin: duration,
+        durationMin: window.minutes,
         quality,
         note: null,
       });

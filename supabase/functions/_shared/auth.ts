@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.47.10';
+import { quotaWindowStart } from './time.ts';
 
 export function serviceClient(): SupabaseClient {
   const url = Deno.env.get('SUPABASE_URL');
@@ -34,11 +35,17 @@ export async function requireUser(req: Request): Promise<Caller> {
   return { id: data.user.id, email: data.user.email ?? null };
 }
 
-/** Daily AI quota. Free users get a taste; Premium gets the real product. */
+/**
+ * Daily AI quota, evaluated on the user's local calendar day (Bug 10).
+ *
+ * The timezone comes from user_profiles.timezone, which the client writes at
+ * onboarding. It is never taken from the request body, and the window is clamped
+ * to 24h so changing timezones cannot mint extra quota.
+ */
 export async function checkQuota(
   supabase: SupabaseClient,
   userId: string,
-): Promise<{ allowed: boolean; used: number; limit: number }> {
+): Promise<{ allowed: boolean; used: number; limit: number; windowStart: string }> {
   const { data: sub } = await supabase
     .from('subscriptions')
     .select('status')
@@ -49,15 +56,21 @@ export async function checkQuota(
   const premium = ['active', 'trial', 'grace'].includes((sub?.status as string) ?? 'none');
   const limit = premium ? 200 : 5;
 
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
+  const { data: profile } = await supabase
+    .from('user_profiles')
+    .select('timezone')
+    .eq('id', userId)
+    .maybeSingle();
+
+  const timeZone = (profile?.timezone as string | null) ?? 'UTC';
+  const windowStart = quotaWindowStart(timeZone);
 
   const { count } = await supabase
     .from('ai_usage_logs')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
-    .gte('created_at', startOfDay.toISOString());
+    .gte('created_at', windowStart.toISOString());
 
   const used = count ?? 0;
-  return { allowed: used < limit, used, limit };
+  return { allowed: used < limit, used, limit, windowStart: windowStart.toISOString() };
 }

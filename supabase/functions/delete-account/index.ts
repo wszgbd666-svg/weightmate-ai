@@ -15,11 +15,37 @@ Deno.serve(async (req) => {
   try {
     const caller = await requireUser(req);
 
+    // Delete the user's private files first: removing auth.users cascades the rows
+    // but leaves storage objects orphaned (audit finding N3).
+    const { data: objects } = await supabase.storage.from('health-media').list(caller.id, {
+      limit: 1000,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+
+    const paths: string[] = [];
+    for (const entry of objects ?? []) {
+      if (entry.id === null) {
+        // Folder — list one level deeper (food/, reports/).
+        const { data: nested } = await supabase.storage
+          .from('health-media')
+          .list(`${caller.id}/${entry.name}`, { limit: 1000 });
+        for (const child of nested ?? []) {
+          if (child.id !== null) paths.push(`${caller.id}/${entry.name}/${child.name}`);
+        }
+      } else {
+        paths.push(`${caller.id}/${entry.name}`);
+      }
+    }
+
+    if (paths.length > 0) {
+      await supabase.storage.from('health-media').remove(paths);
+    }
+
     await supabase.from('audit_logs').insert({
       actor_id: caller.id,
       action: 'account.delete',
       target: caller.id,
-      metadata: { requested_at: new Date().toISOString() },
+      metadata: { requested_at: new Date().toISOString(), files_removed: paths.length },
     });
 
     const { error: deleteError } = await supabase.auth.admin.deleteUser(caller.id);

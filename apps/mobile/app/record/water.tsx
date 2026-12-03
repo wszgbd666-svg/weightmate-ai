@@ -1,4 +1,4 @@
-import { toISODate, waterTargetMl } from '@weightmate/shared';
+import { latestWeight, toISODate, waterTargetMl } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -28,7 +28,9 @@ export default function WaterEntry() {
     [app.water, today],
   );
 
-  const target = waterTargetMl(app.weight[0]?.weightKg ?? null) ?? 2000;
+  // Bug 6: never index into the record array to find "the latest" — the order
+  // differs between local and cloud storage. latestWeight() is order-independent.
+  const target = waterTargetMl(latestWeight(app.weight)?.weightKg ?? null) ?? 2000;
   const ml = Number(amount.replace(',', '.')) || 0;
   const canSave = ml > 0 && ml <= 3000;
 

@@ -93,6 +93,22 @@ export function trendSlope(points: TrendPoint[]): number | null {
 
 export type RangeKey = '7d' | '30d' | '90d' | 'all';
 
+/**
+ * Align a moving-average series to a set of chart points, by date.
+ *
+ * Charts draw the line and the average as two arrays matched by index, so the
+ * arrays MUST have the same length and the same date order. Filtering the two
+ * independently (the old bug) shifts the dashed line onto the wrong days.
+ */
+export function alignAverage(
+  points: TrendPoint[],
+  averages: MovingAveragePoint[],
+): (number | null)[] {
+  const byDate = new Map<string, number | null>();
+  for (const a of averages) byDate.set(a.date, a.average);
+  return points.map((p) => byDate.get(p.date) ?? null);
+}
+
 export function rangeToDays(range: RangeKey): number | null {
   if (range === 'all') return null;
   return range === '7d' ? 7 : range === '30d' ? 30 : 90;

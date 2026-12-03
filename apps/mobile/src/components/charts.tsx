@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useTheme } from '../theme';
 
 export interface ChartPoint {
@@ -237,4 +237,3 @@ export function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
-export { Rect };

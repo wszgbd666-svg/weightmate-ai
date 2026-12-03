@@ -1,4 +1,5 @@
 import {
+  alignAverage,
   averageOf,
   filterByRange,
   formatDelta,
@@ -76,9 +77,11 @@ export default function AnalyticsScreen() {
     date: p.date,
     value: round(toDisplay(p.value, 'weight', unit), 1),
   }));
-  const chartAvg = d.averageSeries
-    .filter((p) => dateList.includes(p.date) || periodWeights.some((w) => w.date === p.date))
-    .map((p) => (p.average === null ? null : round(toDisplay(p.average, 'weight', unit), 1)));
+  // Bug 5: the average must be aligned to the very same dates as the line —
+  // filtering it by a different date range shifted the dashed line onto wrong days.
+  const chartAvg = alignAverage(periodWeights, d.averageSeries).map((v) =>
+    v === null ? null : round(toDisplay(v, 'weight', unit), 1),
+  );
 
   const mealTotals = useMemo(() => {
     const map = new Map<MealType, number>();
@@ -107,7 +110,7 @@ export default function AnalyticsScreen() {
   );
 
   const exportReport = () => {
-    Alert.alert(t('analytics.exportPdf'), t('sub.notConfigured'));
+    Alert.alert(t('analytics.exportPdf'), t('profile.notImplementedPdf'));
   };
 
   return (

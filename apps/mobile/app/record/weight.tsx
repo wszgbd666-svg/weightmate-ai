@@ -1,7 +1,7 @@
 import { formatMeasure, fromDisplay, toDisplay, unitLabel } from '@weightmate/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
 import { Banner, Card, Row, SectionHeader, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';

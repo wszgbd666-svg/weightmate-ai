@@ -1,5 +1,6 @@
 import type {
   BodyMeasurement,
+  ChatMessage,
   Draft,
   EntityKind,
   EntityMap,
@@ -12,6 +13,7 @@ import type {
   WaterRecord,
   WeightRecord,
 } from '@weightmate/shared';
+import { sortRecordsDesc } from '@weightmate/shared';
 import React, {
   createContext,
   useCallback,
@@ -23,7 +25,7 @@ import React, {
 } from 'react';
 import { createRepository } from '../data';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
-import type { GoalInput, HealthRepository, ProfilePatch } from '../data/repository';
+import type { DailyInsightRecord, GoalInput, HealthRepository, ProfilePatch } from '../data/repository';
 import { detectLanguage } from '../lib/env';
 
 export type Phase = 'loading' | 'signedOut' | 'onboarding' | 'ready';
@@ -68,6 +70,10 @@ interface AppContextValue extends Snapshot {
   addRecord: <K extends EntityKind>(kind: K, draft: Draft<EntityMap[K]>) => Promise<EntityMap[K]>;
   updateRecord: <K extends EntityKind>(kind: K, id: string, patch: Partial<EntityMap[K]>) => Promise<void>;
   removeRecord: (kind: EntityKind, id: string) => Promise<void>;
+  loadDailyInsight: (day: string) => Promise<DailyInsightRecord | null>;
+  saveDailyInsight: (input: { day: string; content: string; model: string | null }) => Promise<void>;
+  loadChatHistory: () => Promise<ChatMessage[]>;
+  saveChatHistory: (messages: ChatMessage[]) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -206,7 +212,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <K extends EntityKind>(kind: K, draft: Draft<EntityMap[K]>) =>
       withBusy(async () => {
         const row = await requireRepo().insert(kind, draft);
-        setSnapshot((s) => ({ ...s, [kind]: [row, ...s[kind]] } as Snapshot));
+        // Re-sort with the shared comparator instead of unshifting, so the list
+        // looks the same after an insert as it does after a refresh.
+        setSnapshot(
+          (s) =>
+            ({
+              ...s,
+              [kind]: sortRecordsDesc(kind, [row, ...s[kind]] as EntityMap[K][]),
+            }) as Snapshot,
+        );
         return row;
       }),
     [withBusy],
@@ -220,7 +234,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           (s) =>
             ({
               ...s,
-              [kind]: (s[kind] as Array<{ id: string }>).map((r) => (r.id === id ? row : r)),
+              [kind]: sortRecordsDesc(
+                kind,
+                (s[kind] as Array<{ id: string }>).map((r) => (r.id === id ? row : r)) as EntityMap[K][],
+              ),
             }) as Snapshot,
         );
       }),
@@ -250,6 +267,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPhase(next.profile?.heightCm ? 'ready' : 'onboarding');
   }, []);
 
+  const loadDailyInsight = useCallback(async (day: string) => {
+    const repo = repoRef.current;
+    if (!repo) return null;
+    return repo.loadDailyInsight(day);
+  }, []);
+
+  const saveDailyInsight = useCallback(
+    async (input: { day: string; content: string; model: string | null }) => {
+      const repo = repoRef.current;
+      if (!repo) return;
+      await repo.saveDailyInsight(input);
+    },
+    [],
+  );
+
+  const loadChatHistory = useCallback(async () => {
+    const repo = repoRef.current;
+    if (!repo) return [];
+    return repo.loadChatHistory();
+  }, []);
+
+  const saveChatHistory = useCallback(async (messages: ChatMessage[]) => {
+    const repo = repoRef.current;
+    if (!repo) return;
+    await repo.saveChatHistory(messages);
+  }, []);
+
   const value = useMemo<AppContextValue>(
     () => ({
       ...snapshot,
@@ -270,6 +314,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecord,
       updateRecord,
       removeRecord,
+      loadDailyInsight,
+      saveDailyInsight,
+      loadChatHistory,
+      saveChatHistory,
       refresh,
     }),
     [
@@ -289,6 +337,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecord,
       updateRecord,
       removeRecord,
+      loadDailyInsight,
+      saveDailyInsight,
+      loadChatHistory,
+      saveChatHistory,
       refresh,
     ],
   );

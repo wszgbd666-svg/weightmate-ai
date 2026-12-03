@@ -10,7 +10,7 @@ import {
   ShoeIcon,
   StepsIcon,
 } from '../../src/components/icons';
-import { Card, Divider, EmptyState, Row, Screen, SectionHeader } from '../../src/components/ui';
+import { Card, EmptyState, Row, Screen, SectionHeader } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { exerciseKey, mealKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';

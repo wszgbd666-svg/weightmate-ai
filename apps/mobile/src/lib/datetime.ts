@@ -42,13 +42,3 @@ export function isoFromParts(date: string, time: string): string | null {
   return d.toISOString();
 }
 
-/** Sleep duration in minutes, handling the usual midnight crossing. */
-export function sleepDurationMin(bedtime: string, wake: string): number | null {
-  const bed = /^(\d{1,2}):(\d{2})$/.exec(bedtime);
-  const wak = /^(\d{1,2}):(\d{2})$/.exec(wake);
-  if (!bed || !wak) return null;
-  const bedMin = Number(bed[1]) * 60 + Number(bed[2]);
-  const wakeMin = Number(wak[1]) * 60 + Number(wak[2]);
-  const diff = wakeMin >= bedMin ? wakeMin - bedMin : 24 * 60 - bedMin + wakeMin;
-  return diff > 0 && diff <= 16 * 60 ? diff : null;
-}

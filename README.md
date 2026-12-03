@@ -23,8 +23,8 @@ Next.js operations console, and a Supabase backend with Row Level Security.
 | Dashboard (body stats, goal progress, energy, nutrition, activity, trend) | ✅ working | Empty states instead of placeholder numbers |
 | Weight chart with 7-day moving average, 7/30/90/all ranges | ✅ working | `react-native-svg`, no chart dependency |
 | Analytics (weight / calories / nutrition / exercise + weekly-monthly report) | ✅ working | PDF export not implemented (Premium) |
-| AI coach chat with real user data | ✅ code complete | Needs AI provider configured |
-| Daily AI insight | ✅ code complete | Needs AI provider configured |
+| AI coach chat with real user data | ✅ working | Needs AI provider configured |
+| Daily AI insight | ✅ working | Cached per local day in `ai_daily_insights`; regenerate is explicit |
 | Phone OTP login | ✅ code complete | Needs a real SMS provider in Supabase |
 | Local-only mode (no backend) | ✅ working | Clearly labelled in the UI |
 | Profile: language (zh/en), units (metric/imperial), cycle opt-in, data export, account deletion | ✅ working | Export shares a JSON file via the OS share sheet |
@@ -114,20 +114,32 @@ cd apps/admin && npm run dev        # http://localhost:3001
 ## 5. Testing
 
 ```bash
-npm test                # 56 unit tests over the shared domain layer
-npm run typecheck       # shared + mobile + admin, strict mode
+npm test                         # 77 unit tests (shared domain layer)
+npm test -w @weightmate/mobile   # 24 repository contract tests (local + supabase)
+npm run typecheck                # shared + mobile + admin, strict mode
+cd apps/mobile && npx eslint .   # 0 error / 0 warning
 cd apps/mobile && npx expo export --platform ios   # production bundle check
 ```
 
-See `docs/05-test-report.md` for the full report, including what this environment
-could not execute.
+The contract suite runs the **same** assertions against `LocalRepository` and
+`SupabaseRepository` (the latter through an in-memory PostgREST stand-in), so the two
+storage modes cannot drift apart unnoticed.
+
+See `docs/05-test-report.md` for the phase-1 report and `docs/07-audit-report.md`
+for the full audit — including the environment blockers (Docker daemon down → DB
+migrations not executed; host EPERM → `next build` not executed).
 
 ## 6. Known limitations
 
-1. **`next build` could not run on the build host** — the host blocks Node from
-   opening `<distDir>/trace` (EPERM), which also breaks vitest's module cache. Admin
-   code is verified with `tsc --noEmit`; run `npm run build` on a normal machine.
-2. No offline write queue: local mode is offline-first, Supabase mode requires network.
-3. AI answers are not streamed (single response, simpler error handling).
-4. Meal plans (`meal_plans`) have a table and a prompt but no UI yet.
-5. Food database ships with 50 verified items — a real launch needs a licensed source.
+1. **Database migrations have not been executed against a real Postgres** — Docker
+   daemon is not running on the build host. Run `supabase db push` and the RLS
+   negative tests before trusting the schema.
+2. **`next build` cannot run on the build host** — it fails opening
+   `<distDir>/trace` (EPERM) while `tsc` and `next dev` are clean. See
+   `docs/next-build-eprem.log`.
+3. No offline write queue: local mode is offline-first, Supabase mode requires network.
+4. AI answers are not streamed (single response, simpler error handling).
+5. Meal plans (`meal_plans`) have a table and a prompt but no UI yet.
+6. Premium entitlement is not enforced in the client — the paywall is not built.
+7. Food database ships with 50 verified items — a real launch needs a licensed source.
+8. No E2E or on-device tests; verification stops at the bundle boundary.

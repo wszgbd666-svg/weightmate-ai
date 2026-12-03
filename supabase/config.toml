@@ -22,7 +22,8 @@ additional_redirect_urls = ["weightmate://auth-callback"]
 jwt_expiry = 3600
 
 [auth.sms]
-enable_signup = true
+# Supabase CLI 3.x renamed this key; the old name is deprecated and removed in v4.
+enabled = true
 enable_confirmations = true
 
 # Real SMS provider — fill in before enabling phone OTP in production.
