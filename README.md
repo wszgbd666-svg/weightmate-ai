@@ -114,8 +114,7 @@ cd apps/admin && npm run dev        # http://localhost:3001
 ## 5. Testing
 
 ```bash
-npm test                         # 77 unit tests (shared domain layer)
-npm test -w @weightmate/mobile   # 24 repository contract tests (local + supabase)
+npm run test:all                 # 126 tests: 77 domain + 24 repository contract + 25 database
 npm run typecheck                # shared + mobile + admin, strict mode
 cd apps/mobile && npx eslint .   # 0 error / 0 warning
 cd apps/mobile && npx expo export --platform ios   # production bundle check
@@ -125,18 +124,23 @@ The contract suite runs the **same** assertions against `LocalRepository` and
 `SupabaseRepository` (the latter through an in-memory PostgREST stand-in), so the two
 storage modes cannot drift apart unnoticed.
 
+The database suite (`tools/db/`) executes the real migrations against Postgres 15 via
+PGlite and then attacks them: cross-user reads, cross-user writes, cycle-tracking
+privacy, goal-switch atomicity, client-side subscription forgery, constraint and
+cascade behaviour. It is what caught the `cycle_records` policy-shadowing bug.
+
 See `docs/05-test-report.md` for the phase-1 report and `docs/07-audit-report.md`
-for the full audit — including the environment blockers (Docker daemon down → DB
-migrations not executed; host EPERM → `next build` not executed).
+for the full audit, including the one environment blocker left (`next build`).
 
 ## 6. Known limitations
 
-1. **Database migrations have not been executed against a real Postgres** — Docker
-   daemon is not running on the build host. Run `supabase db push` and the RLS
-   negative tests before trusting the schema.
+1. **Database migrations are verified against Postgres 15 (PGlite), not against a
+   real Supabase project** — Docker Desktop is broken on the build host. Run
+   `supabase db push` plus a smoke test before trusting the platform layer
+   (GoTrue / PostgREST / Storage).
 2. **`next build` cannot run on the build host** — it fails opening
-   `<distDir>/trace` (EPERM) while `tsc` and `next dev` are clean. See
-   `docs/next-build-eprem.log`.
+   `<distDir>/trace` (EPERM) while `tsc` and `next dev` are clean. Four workarounds
+   were tried and failed; see `docs/next-build-eprem.log`.
 3. No offline write queue: local mode is offline-first, Supabase mode requires network.
 4. AI answers are not streamed (single response, simpler error handling).
 5. Meal plans (`meal_plans`) have a table and a prompt but no UI yet.

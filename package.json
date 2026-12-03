@@ -11,12 +11,15 @@
     "test": "npm run test -w @weightmate/shared",
     "typecheck": "npm run typecheck -w @weightmate/shared && npm run typecheck -w @weightmate/mobile && npm run typecheck -w @weightmate/admin",
     "mobile": "npm run start -w @weightmate/mobile",
-    "admin": "npm run dev -w @weightmate/admin"
+    "admin": "npm run dev -w @weightmate/admin",
+    "test:db": "node --test tools/db/verify.test.mjs",
+    "test:all": "npm test && npm test -w @weightmate/mobile && npm run test:db"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "supabase": "^3.5.0"
   }
 }

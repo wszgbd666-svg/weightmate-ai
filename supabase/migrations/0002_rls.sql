@@ -64,7 +64,10 @@ create policy "profiles_delete_own" on public.user_profiles
   for delete using (id = auth.uid());
 
 -- ---------------------------------------------------------------------------
--- Generic owner policies for the record tables
+-- Generic owner policies for the record tables.
+-- cycle_records is deliberately NOT in this list: a permissive
+-- `user_id = auth.uid()` policy here would OR with the opt-in policy below and
+-- silently disable it (audit finding N16). Its policies are defined separately.
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -72,7 +75,7 @@ declare
 begin
   foreach t in array array[
     'health_goals','weight_records','body_measurements','food_records','exercise_records',
-    'water_records','sleep_records','cycle_records','nutrition_records','meal_plans',
+    'water_records','sleep_records','nutrition_records','meal_plans',
     'ai_conversations','ai_reports','health_reports','notifications','device_sync_records'
   ]
   loop
