@@ -1,0 +1,19 @@
+{
+  "name": "weightmate-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "WeightMate AI — AI-powered personal weight & health management platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test -w @weightmate/shared",
+    "typecheck": "npm run typecheck -w @weightmate/shared && npm run typecheck -w @weightmate/mobile && npm run typecheck -w @weightmate/admin",
+    "mobile": "npm run start -w @weightmate/mobile",
+    "admin": "npm run dev -w @weightmate/admin"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

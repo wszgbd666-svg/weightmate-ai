@@ -1,0 +1,123 @@
+import { daysBetween, parseISODate, toISODate } from './dates';
+import type { ISODate } from './types';
+import { round } from './units';
+
+export interface TrendPoint {
+  date: ISODate;
+  value: number;
+}
+
+export interface MovingAveragePoint extends TrendPoint {
+  /** `null` until a full window of data exists — never back-fill with a fake average. */
+  average: number | null;
+}
+
+/**
+ * Trailing moving average. Sorts by date, de-duplicates same-day entries by keeping
+ * the latest value, and leaves the average `null` while the window is incomplete.
+ */
+export function movingAverage(points: TrendPoint[], window = 7): MovingAveragePoint[] {
+  const byDate = new Map<ISODate, number>();
+  for (const p of [...points].sort((a, b) => a.date.localeCompare(b.date))) {
+    byDate.set(p.date, p.value);
+  }
+  const sorted = [...byDate.entries()].map(([date, value]) => ({ date, value }));
+  const out: MovingAveragePoint[] = [];
+  const buffer: number[] = [];
+
+  for (const point of sorted) {
+    buffer.push(point.value);
+    if (buffer.length > window) buffer.shift();
+    const average =
+      buffer.length === window ? round(buffer.reduce((a, b) => a + b, 0) / buffer.length, 2) : null;
+    out.push({ ...point, average });
+  }
+  return out;
+}
+
+export interface TrendSummary {
+  count: number;
+  first: TrendPoint | null;
+  last: TrendPoint | null;
+  /** Change between first and last observation, in the canonical unit. */
+  delta: number | null;
+  /** Average change per week across the observed span. */
+  weeklyRate: number | null;
+  min: number | null;
+  max: number | null;
+  spanDays: number;
+}
+
+export function summarizeTrend(points: TrendPoint[]): TrendSummary {
+  if (points.length === 0) {
+    return { count: 0, first: null, last: null, delta: null, weeklyRate: null, min: null, max: null, spanDays: 0 };
+  }
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  const first = sorted[0] ?? null;
+  const last = sorted[sorted.length - 1] ?? null;
+  const values = sorted.map((p) => p.value);
+  const spanDays = first && last ? Math.max(1, daysBetween(parseISODate(first.date), parseISODate(last.date))) : 0;
+  const delta = first && last ? round(last.value - first.value, 2) : null;
+
+  return {
+    count: sorted.length,
+    first,
+    last,
+    delta,
+    weeklyRate: delta !== null && spanDays > 0 ? round((delta / spanDays) * 7, 2) : null,
+    min: Math.min(...values),
+    max: Math.max(...values),
+    spanDays,
+  };
+}
+
+/** Least-squares slope per day; used for "is the long-term trend actually moving?" */
+export function trendSlope(points: TrendPoint[]): number | null {
+  if (points.length < 2) return null;
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  const base = parseISODate(sorted[0]!.date);
+  const xs = sorted.map((p) => daysBetween(base, parseISODate(p.date)));
+  const ys = sorted.map((p) => p.value);
+  const n = xs.length;
+  const meanX = xs.reduce((a, b) => a + b, 0) / n;
+  const meanY = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < n; i += 1) {
+    num += (xs[i]! - meanX) * (ys[i]! - meanY);
+    den += (xs[i]! - meanX) ** 2;
+  }
+  if (den === 0) return null;
+  return round((num / den) * 7, 3);
+}
+
+export type RangeKey = '7d' | '30d' | '90d' | 'all';
+
+export function rangeToDays(range: RangeKey): number | null {
+  if (range === 'all') return null;
+  return range === '7d' ? 7 : range === '30d' ? 30 : 90;
+}
+
+export function filterByRange<T extends { date: ISODate }>(points: T[], range: RangeKey): T[] {
+  const days = rangeToDays(range);
+  if (days === null || points.length === 0) return points;
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  const last = sorted[sorted.length - 1]!;
+  const cutoff = new Date(parseISODate(last.date));
+  cutoff.setDate(cutoff.getDate() - days + 1);
+  const cutoffIso = toISODate(cutoff);
+  return sorted.filter((p) => p.date >= cutoffIso);
+}
+
+/**
+ * A single-day weight swing is noise, not failure. This decides whether a change is
+ * worth telling the user about, based on the 7-day average rather than raw days.
+ */
+export function classifyChange(weeklyRate: number | null, goalType: 'lose' | 'maintain' | 'gain'): 'on_track' | 'stalled' | 'too_fast' | 'unknown' {
+  if (weeklyRate === null) return 'unknown';
+  if (goalType === 'maintain') return Math.abs(weeklyRate) <= 0.3 ? 'on_track' : 'too_fast';
+  const towardGoal = goalType === 'lose' ? -weeklyRate : weeklyRate;
+  if (towardGoal <= 0.05) return 'stalled';
+  if (towardGoal > (goalType === 'lose' ? 1.0 : 0.6)) return 'too_fast';
+  return 'on_track';
+}

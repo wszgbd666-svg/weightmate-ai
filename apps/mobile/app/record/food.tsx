@@ -1,0 +1,323 @@
+import type { DataSource, MealType } from '@weightmate/shared';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { FormScreen } from '../../src/components/FormScreen';
+import { CameraIcon } from '../../src/components/icons';
+import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/components/ui';
+import { useI18n } from '../../src/i18n';
+import { AIError, estimateFoodFromPhoto, estimateFoodFromText } from '../../src/lib/ai';
+import { nowTime, todayIso } from '../../src/lib/datetime';
+import { scalePer100g, searchFoodDatabase, type FoodSearchResult } from '../../src/lib/foodDb';
+import { mealKey, MEAL_ORDER } from '../../src/lib/labels';
+import { useApp } from '../../src/state/AppProvider';
+import { useTheme } from '../../src/theme';
+
+type Mode = 'manual' | 'ai_text' | 'photo';
+
+const toNum = (value: string): number => {
+  const n = Number(value.replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+export default function FoodEntry() {
+  const { c, spacing } = useTheme();
+  const { t, language } = useI18n();
+  const router = useRouter();
+  const app = useApp();
+
+  const [mode, setMode] = useState<Mode>('manual');
+  const [meal, setMeal] = useState<MealType>('lunch');
+  const [name, setName] = useState('');
+  const [grams, setGrams] = useState('100');
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fat, setFat] = useState('');
+  const [fiber, setFiber] = useState('');
+  const [source, setSource] = useState<DataSource>('manual');
+  const [confidence, setConfidence] = useState<number | null>(null);
+
+  const [aiText, setAiText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [results, setResults] = useState<FoodSearchResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  const applyEstimate = (est: {
+    name: string;
+    quantityG: number;
+    kcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    fiberG: number;
+    confidence: number;
+  }) => {
+    setName(est.name);
+    setGrams(String(Math.round(est.quantityG || 100)));
+    setKcal(String(Math.round(est.kcal)));
+    setProtein(String(est.proteinG));
+    setCarbs(String(est.carbsG));
+    setFat(String(est.fatG));
+    setFiber(String(est.fiberG));
+    setSource('ai_estimate');
+    setConfidence(est.confidence);
+  };
+
+  const handleTextEstimate = async () => {
+    if (aiText.trim().length < 2) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const est = await estimateFoodFromText({ text: aiText.trim(), locale: language });
+      applyEstimate(est);
+      setNotice(t('record.aiEstimateHint'));
+    } catch (e) {
+      setError(e instanceof AIError && e.code === 'not_configured' ? t('coach.notConfigured') : t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePhoto = async (fromCamera: boolean) => {
+    setError(null);
+    const permission = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError(t('errors.generic'));
+      return;
+    }
+    const result = fromCamera
+      ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.5, allowsEditing: false })
+      : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.5, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (!asset?.base64) {
+      setError(t('errors.generic'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const est = await estimateFoodFromPhoto({
+        base64: asset.base64,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+        locale: language,
+      });
+      applyEstimate(est);
+      setNotice(t('record.aiEstimateHint'));
+    } catch (e) {
+      setError(e instanceof AIError && e.code === 'not_configured' ? t('coach.notConfigured') : t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (searchTerm.trim().length < 2) return;
+    setSearching(true);
+    setError(null);
+    try {
+      const rows = await searchFoodDatabase(searchTerm);
+      setResults(rows);
+      if (rows.length === 0) setNotice(t('empty.title'));
+    } catch {
+      setError(t('errors.network'));
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const pickResult = (item: FoodSearchResult) => {
+    const g = toNum(grams) || 100;
+    const scaled = scalePer100g(item, g);
+    setName(item.name);
+    setKcal(String(scaled.kcal));
+    setProtein(String(scaled.proteinG));
+    setCarbs(String(scaled.carbsG));
+    setFat(String(scaled.fatG));
+    setFiber(String(scaled.fiberG));
+    setSource('database');
+    setConfidence(null);
+    setResults(null);
+  };
+
+  const canSave = name.trim().length > 0 && toNum(grams) > 0 && toNum(kcal) > 0;
+
+  const save = async () => {
+    setError(null);
+    if (!canSave) {
+      setError(t('errors.required'));
+      return;
+    }
+    try {
+      await app.addRecord('food', {
+        consumedAt: new Date(`${todayIso()}T${nowTime()}:00`).toISOString(),
+        mealType: meal,
+        name: name.trim(),
+        quantityG: toNum(grams),
+        kcal: toNum(kcal),
+        proteinG: toNum(protein),
+        carbsG: toNum(carbs),
+        fatG: toNum(fat),
+        fiberG: toNum(fiber),
+        source,
+        confidence,
+        note: null,
+      });
+      router.back();
+    } catch {
+      setError(t('errors.generic'));
+    }
+  };
+
+  return (
+    <FormScreen title={t('record.addFood')} onSave={() => void save()} saving={app.busy} canSave={canSave}>
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'manual', label: t('record.manualEntry') },
+          { value: 'ai_text', label: t('common.aiEstimate') },
+          { value: 'photo', label: t('record.photoRecognize') },
+        ]}
+      />
+
+      {mode === 'ai_text' ? (
+        <Card>
+          <TextField
+            label={t('record.foodName')}
+            value={aiText}
+            onChangeText={setAiText}
+            placeholder={language === 'zh' ? '例如：两个鸡蛋、一碗米饭和一杯牛奶' : 'e.g. two eggs, a bowl of rice and a glass of milk'}
+            multiline
+          />
+          <Pressable
+            onPress={() => void handleTextEstimate()}
+            disabled={busy}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingVertical: spacing.md,
+              borderRadius: 12,
+              backgroundColor: c.accentSoft,
+            }}
+          >
+            {busy ? <ActivityIndicator color={c.accent} /> : <CameraIcon size={18} color={c.accent} />}
+            <Text style={{ color: c.accent, fontSize: 14, fontWeight: '600' }}>
+              {busy ? t('coach.thinking') : t('home.generate')}
+            </Text>
+          </Pressable>
+        </Card>
+      ) : null}
+
+      {mode === 'photo' ? (
+        <Card>
+          <Row style={{ gap: spacing.sm }}>
+            <Pressable
+              onPress={() => void handlePhoto(true)}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.xl, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 8 }}
+            >
+              <CameraIcon color={c.text} />
+              <Text style={{ color: c.text, fontSize: 13 }}>{t('record.photoRecognize')}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handlePhoto(false)}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.xl, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 8 }}
+            >
+              <CameraIcon color={c.textSecondary} />
+              <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('common.edit')}</Text>
+            </Pressable>
+          </Row>
+          {busy ? (
+            <Row justify="center" style={{ gap: 8 }}>
+              <ActivityIndicator color={c.accent} />
+              <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('coach.thinking')}</Text>
+            </Row>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {mode === 'manual' ? (
+        <Card>
+          <TextField
+            label={t('record.searchFood')}
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            placeholder={language === 'zh' ? '鸡胸肉 / 米饭 / latte' : 'chicken breast / rice / latte'}
+          />
+          <Pressable
+            onPress={() => void handleSearch()}
+            style={{ paddingVertical: spacing.sm, alignItems: 'center', borderRadius: 10, backgroundColor: c.surfaceMuted }}
+          >
+            <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>
+              {searching ? t('common.loading') : t('record.searchFood')}
+            </Text>
+          </Pressable>
+          {results?.length
+            ? results.map((item) => (
+                <Pressable key={item.id} onPress={() => pickResult(item)} style={{ paddingVertical: 8 }}>
+                  <Row>
+                    <Text style={{ color: c.text, fontSize: 14, fontWeight: '500' }} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={{ color: c.textTertiary, fontSize: 12 }}>
+                      {Math.round(item.kcalPer100g)} kcal/100g
+                    </Text>
+                  </Row>
+                </Pressable>
+              ))
+            : null}
+        </Card>
+      ) : null}
+
+      <Card>
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '500' }}>{t('record.meal')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {MEAL_ORDER.map((m) => (
+              <Chip key={m} label={t(mealKey(m))} active={m === meal} onPress={() => setMeal(m)} />
+            ))}
+          </View>
+        </View>
+
+        <TextField label={t('record.foodName')} value={name} onChangeText={setName} />
+        <TextField
+          label={t('record.quantity')}
+          value={grams}
+          onChangeText={setGrams}
+          keyboardType="decimal-pad"
+          suffix="g"
+        />
+
+        <Row style={{ gap: spacing.sm }}>
+          <TextField label="kcal" value={kcal} onChangeText={setKcal} keyboardType="decimal-pad" style={{ flex: 1 }} />
+          <TextField label={`${t('home.protein')} (g)`} value={protein} onChangeText={setProtein} keyboardType="decimal-pad" style={{ flex: 1 }} />
+        </Row>
+        <Row style={{ gap: spacing.sm }}>
+          <TextField label={`${t('home.carbs')} (g)`} value={carbs} onChangeText={setCarbs} keyboardType="decimal-pad" style={{ flex: 1 }} />
+          <TextField label={`${t('home.fat')} (g)`} value={fat} onChangeText={setFat} keyboardType="decimal-pad" style={{ flex: 1 }} />
+          <TextField label={`${t('home.fiber')} (g)`} value={fiber} onChangeText={setFiber} keyboardType="decimal-pad" style={{ flex: 1 }} />
+        </Row>
+
+        {source === 'ai_estimate' ? (
+          <Text style={{ color: c.warning, fontSize: 11 }}>
+            {t('common.aiEstimate')}
+            {confidence !== null ? ` · ${t('record.confidence')} ${Math.round(confidence * 100)}%` : ''}
+          </Text>
+        ) : null}
+      </Card>
+
+      {notice ? <Banner tone="warning" body={notice} /> : null}
+      {error ? <Banner tone="danger" body={error} /> : null}
+    </FormScreen>
+  );
+}

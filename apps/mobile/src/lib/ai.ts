@@ -1,0 +1,133 @@
+import type { ChatMessage } from '@weightmate/shared';
+import { getSupabase } from './supabase';
+
+export type AIErrorCode = 'not_configured' | 'quota' | 'network' | 'server';
+
+export class AIError extends Error {
+  constructor(
+    readonly code: AIErrorCode,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = 'AIError';
+  }
+}
+
+export interface CoachContext {
+  locale: 'zh' | 'en';
+  unitSystem: 'metric' | 'imperial';
+  profile: {
+    sex: string | null;
+    age: number | null;
+    heightCm: number | null;
+    activityLevel: string;
+  };
+  goal: { type: string; targetWeightKg: number | null; weeklyRateKg: number | null } | null;
+  latestWeightKg: number | null;
+  weights: { date: string; kg: number }[];
+  nutritionDaily: { date: string; kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number }[];
+  exerciseDaily: { date: string; minutes: number; kcal: number }[];
+  waterDaily: { date: string; ml: number }[];
+  sleepDaily: { date: string; minutes: number; quality: number }[];
+  safetyFlags: string[];
+}
+
+interface FunctionError {
+  message?: string;
+  context?: { status?: number };
+}
+
+function mapError(error: unknown): AIError {
+  const e = error as FunctionError | null;
+  const status = e?.context?.status;
+  if (status === 429) return new AIError('quota', e?.message);
+  if (status && status >= 500) return new AIError('server', e?.message);
+  if (e?.message?.includes('Failed to send') || e?.message?.includes('Network')) {
+    return new AIError('network', e?.message);
+  }
+  return new AIError('server', e?.message);
+}
+
+export async function askCoach(input: {
+  messages: Pick<ChatMessage, 'role' | 'content'>[];
+  context: CoachContext;
+}): Promise<{ content: string; model: string }> {
+  const client = getSupabase();
+  if (!client) throw new AIError('not_configured');
+
+  const { data, error } = await client.functions.invoke('ai-chat', {
+    body: { messages: input.messages, context: input.context },
+  });
+  if (error) throw mapError(error);
+  const payload = data as { content?: string; model?: string; error?: string } | null;
+  if (!payload?.content) throw new AIError('server', payload?.error);
+  return { content: payload.content, model: payload.model ?? 'unknown' };
+}
+
+export interface FoodEstimate {
+  name: string;
+  quantityG: number;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  /** 0..1 model confidence — the UI must surface the implied error margin. */
+  confidence: number;
+  ingredients: string[];
+}
+
+function toEstimate(payload: unknown): FoodEstimate {
+  const p = payload as Partial<FoodEstimate> | null;
+  if (!p || typeof p.name !== 'string' || typeof p.kcal !== 'number') {
+    throw new AIError('server', 'invalid_estimate_payload');
+  }
+  return {
+    name: p.name,
+    quantityG: Number(p.quantityG ?? 0),
+    kcal: Math.round(Number(p.kcal)),
+    proteinG: Number(p.proteinG ?? 0),
+    carbsG: Number(p.carbsG ?? 0),
+    fatG: Number(p.fatG ?? 0),
+    fiberG: Number(p.fiberG ?? 0),
+    confidence: Math.max(0, Math.min(1, Number(p.confidence ?? 0.5))),
+    ingredients: Array.isArray(p.ingredients) ? p.ingredients.map(String) : [],
+  };
+}
+
+export async function estimateFoodFromPhoto(input: {
+  base64: string;
+  mimeType: string;
+  locale: 'zh' | 'en';
+}): Promise<FoodEstimate> {
+  const client = getSupabase();
+  if (!client) throw new AIError('not_configured');
+  const { data, error } = await client.functions.invoke('food-vision', {
+    body: { mode: 'photo', image: input.base64, mimeType: input.mimeType, locale: input.locale },
+  });
+  if (error) throw mapError(error);
+  return toEstimate((data as { estimate?: unknown })?.estimate);
+}
+
+export async function estimateFoodFromText(input: {
+  text: string;
+  locale: 'zh' | 'en';
+}): Promise<FoodEstimate> {
+  const client = getSupabase();
+  if (!client) throw new AIError('not_configured');
+  const { data, error } = await client.functions.invoke('food-vision', {
+    body: { mode: 'text', text: input.text, locale: input.locale },
+  });
+  if (error) throw mapError(error);
+  return toEstimate((data as { estimate?: unknown })?.estimate);
+}
+
+export async function generateDailyInsight(context: CoachContext): Promise<{ content: string; model: string }> {
+  const client = getSupabase();
+  if (!client) throw new AIError('not_configured');
+  const { data, error } = await client.functions.invoke('daily-summary', { body: { context } });
+  if (error) throw mapError(error);
+  const payload = data as { content?: string; model?: string } | null;
+  if (!payload?.content) throw new AIError('server');
+  return { content: payload.content, model: payload.model ?? 'unknown' };
+}

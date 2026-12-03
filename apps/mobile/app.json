@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "WeightMate AI",
+    "slug": "weightmate-ai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "weightmate",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0B0F12",
+      "resizeMode": "contain"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.weightmate.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "WeightMate uses the camera to recognise the food on your plate.",
+        "NSPhotoLibraryUsageDescription": "WeightMate needs access to your photos so you can log a meal from an existing picture.",
+        "NSHealthShareUsageDescription": "WeightMate reads steps, workouts, sleep and weight so your dashboard stays in sync.",
+        "NSHealthUpdateUsageDescription": "WeightMate can save the weight and water you log back to Apple Health.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ai.weightmate.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F12"
+      },
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "POST_NOTIFICATIONS",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP"
+      ],
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow WeightMate to read photos so you can log a meal.",
+          "cameraPermission": "Allow WeightMate to use the camera for food recognition."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}

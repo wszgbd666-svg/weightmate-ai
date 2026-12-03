@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# builds
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# env & secrets — never commit real keys
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# expo
+.expo/
+.expo-shared/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+
+# native
+ios/
+android/
+*.ipa
+*.apk
+*.aab
+
+# logs & os
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# supabase local
+supabase/.branches
+supabase/.temp
+supabase/.env
+
+# build/verification artifacts
+.tmp/
+.probe/
+.export-check/
+.build/
+
+# build/verification artifacts
+.tmp/
+.probe/
+.export-check/
+.build/

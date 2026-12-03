@@ -1,0 +1,61 @@
+project_id = "weightmate-ai"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:8081"
+additional_redirect_urls = ["weightmate://auth-callback"]
+jwt_expiry = 3600
+
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+
+# Real SMS provider — fill in before enabling phone OTP in production.
+# Without a provider configured, Supabase returns an error instead of silently
+# accepting any code.
+[auth.sms.twilio]
+enabled = false
+account_sid = "env(TWILIO_ACCOUNT_SID)"
+message_service_sid = "env(TWILIO_MESSAGE_SERVICE_SID)"
+auth_token = "env(TWILIO_AUTH_TOKEN)"
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[functions.ai-chat]
+verify_jwt = true
+
+[functions.food-vision]
+verify_jwt = true
+
+[functions.daily-summary]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+[functions.rollup-nutrition]
+verify_jwt = false
