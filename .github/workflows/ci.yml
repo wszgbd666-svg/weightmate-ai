@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. Types, lint and the 126 tests. The database suite runs against PGlite
+  #    (WASM Postgres 15), so it needs no Docker service container.
+  quality:
+    name: Types · Lint · Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck (shared + mobile + admin)
+        run: npm run typecheck
+
+      - name: ESLint (mobile)
+        working-directory: apps/mobile
+        run: npx eslint . --max-warnings 0
+
+      - name: Unit + contract + database tests
+        run: npm run test:all
+
+  # 2. Production builds. This job is also the answer to "is the next build
+  #    failure a code problem?" — it runs on a clean Linux runner where the
+  #    Windows file-filter driver that breaks `.next/trace` does not exist.
+  build:
+    name: Builds
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build admin console
+        working-directory: apps/admin
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Bundle mobile app
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          CI: '1'
+        run: npx expo export --platform ios --output-dir /tmp/mobile-bundle
+
+      - name: Upload bundle metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-bundle-metadata
+          path: /tmp/mobile-bundle/metadata.json
+          if-no-files-found: error

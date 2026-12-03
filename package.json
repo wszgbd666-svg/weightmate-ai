@@ -13,7 +13,8 @@
     "mobile": "npm run start -w @weightmate/mobile",
     "admin": "npm run dev -w @weightmate/admin",
     "test:db": "node --test tools/db/verify.test.mjs",
-    "test:all": "npm test && npm test -w @weightmate/mobile && npm run test:db"
+    "test:all": "npm test && npm test -w @weightmate/mobile && npm run test:db",
+    "ci": "npm run typecheck && npm run test:all"
   },
   "engines": {
     "node": ">=20"
