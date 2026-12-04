@@ -29,6 +29,7 @@ export default function CoachScreen() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   const suggestions = [t('coach.suggestion1'), t('coach.suggestion2'), t('coach.suggestion3'), t('coach.suggestion4')];
@@ -105,6 +106,7 @@ export default function CoachScreen() {
         createdAt: new Date().toISOString(),
         kind: 'text',
       };
+      if (typeof result.remaining === 'number') setRemaining(result.remaining);
       setMessages((prev) => [...prev, answer]);
       // Persist the turn so the next launch can restore it.
       await app.saveChatHistory([...nextMessages, answer]);
@@ -136,6 +138,16 @@ export default function CoachScreen() {
           <Text style={{ color: c.textTertiary, fontSize: 12 }}>
             {d.dataDays > 0 ? t('coach.dataUsed', { days: d.dataDays }) : t('empty.ai')}
           </Text>
+          {remaining !== null ? (
+            <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+              {remaining > 90 ? t('coach.remainingUnlimited') : t('coach.remaining', { count: remaining })}
+            </Text>
+          ) : null}
+          {!app.preferences.aiDataSharing ? (
+            <Text style={{ color: c.warning, fontSize: 11, fontWeight: '600' }}>
+              {t('privacy.aiSharingOff')}
+            </Text>
+          ) : null}
         </View>
 
         <ScrollView

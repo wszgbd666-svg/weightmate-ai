@@ -53,7 +53,7 @@ function mapError(error: unknown): AIError {
 export async function askCoach(input: {
   messages: Pick<ChatMessage, 'role' | 'content'>[];
   context: CoachContext;
-}): Promise<{ content: string; model: string }> {
+}): Promise<{ content: string; model: string; remaining: number | null }> {
   const client = getSupabase();
   if (!client) throw new AIError('not_configured');
 
@@ -61,9 +61,19 @@ export async function askCoach(input: {
     body: { messages: input.messages, context: input.context },
   });
   if (error) throw mapError(error);
-  const payload = data as { content?: string; model?: string; error?: string } | null;
+  const payload = data as {
+    content?: string;
+    model?: string;
+    error?: string;
+    usage?: { remaining?: number };
+    blocked?: boolean;
+  } | null;
   if (!payload?.content) throw new AIError('server', payload?.error);
-  return { content: payload.content, model: payload.model ?? 'unknown' };
+  return {
+    content: payload.content,
+    model: payload.model ?? 'unknown',
+    remaining: typeof payload.usage?.remaining === 'number' ? payload.usage.remaining : null,
+  };
 }
 
 export interface FoodEstimate {

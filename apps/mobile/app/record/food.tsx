@@ -9,7 +9,12 @@ import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/compone
 import { useI18n } from '../../src/i18n';
 import { AIError, estimateFoodFromPhoto, estimateFoodFromText } from '../../src/lib/ai';
 import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
-import { scalePer100g, searchFoodDatabase, type FoodSearchResult } from '../../src/lib/foodDb';
+import {
+  createUserFood,
+  scalePer100g,
+  searchFoodDatabase,
+  type FoodSearchResult,
+} from '../../src/lib/foodDb';
 import { mealKey, MEAL_ORDER } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme';
@@ -47,6 +52,8 @@ export default function FoodEntry() {
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<FoodSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [savingFood, setSavingFood] = useState(false);
+  const [foodSaved, setFoodSaved] = useState(false);
   /** Remembered so changing the portion re-scales the macros (audit finding N1). */
   const [picked, setPicked] = useState<FoodSearchResult | null>(null);
 
@@ -165,6 +172,31 @@ export default function FoodEntry() {
   };
 
   const canSave = name.trim().length > 0 && toNum(grams) > 0 && toNum(kcal) > 0;
+
+  const saveToLibrary = async () => {
+    setSavingFood(true);
+    setError(null);
+    try {
+      const gramsValue = toNum(grams) ?? 100;
+      const factor = 100 / gramsValue;
+      await createUserFood({
+        name: name.trim(),
+        category: 'other',
+        kcalPer100g: Math.round((toNum(kcal) ?? 0) * factor),
+        proteinPer100g: Math.round((toNum(protein) ?? 0) * factor * 10) / 10,
+        carbsPer100g: Math.round((toNum(carbs) ?? 0) * factor * 10) / 10,
+        fatPer100g: Math.round((toNum(fat) ?? 0) * factor * 10) / 10,
+        fiberPer100g: Math.round((toNum(fiber) ?? 0) * factor * 10) / 10,
+      });
+      setFoodSaved(true);
+    } catch (e) {
+      setError(e instanceof Error && e.message === 'food_library_requires_cloud'
+        ? t('profile.notImplementedSync')
+        : t('errors.generic'));
+    } finally {
+      setSavingFood(false);
+    }
+  };
 
   const save = async () => {
     setError(null);
@@ -299,6 +331,23 @@ export default function FoodEntry() {
                 </Pressable>
               ))
             : null}
+
+          {/* Save the current entry as a reusable food. RLS keeps it private. */}
+          {app.mode === 'supabase' && toNum(name) === null && name.trim().length >= 2 && (toNum(kcal) ?? 0) > 0 ? (
+            <Pressable
+              onPress={() => void saveToLibrary()}
+              disabled={savingFood}
+              style={{ paddingTop: spacing.sm }}
+            >
+              <Text style={{ color: c.accent, fontSize: 12, fontWeight: '600' }}>
+                {savingFood
+                  ? t('common.loading')
+                  : foodSaved
+                    ? t('record.saved')
+                    : t('record.saveToLibrary')}
+              </Text>
+            </Pressable>
+          ) : null}
         </Card>
       ) : null}
 

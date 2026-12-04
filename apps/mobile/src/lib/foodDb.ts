@@ -58,3 +58,53 @@ export function scalePer100g(item: FoodSearchResult, grams: number) {
 }
 
 export type { FoodItem };
+
+export interface NewUserFood {
+  name: string;
+  category: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  fiberPer100g: number;
+}
+
+/**
+ * Saves a food the user created. RLS restricts it to its owner
+ * (`is_user_created = true AND created_by = auth.uid()`), so it is visible to
+ * nobody else and never enters the curated catalogue.
+ *
+ * Requires a signed-in Supabase session; local mode has no shared catalogue.
+ */
+export async function createUserFood(input: NewUserFood): Promise<string> {
+  const client = getSupabase();
+  if (!client) throw new Error('food_library_requires_cloud');
+
+  const { data: auth } = await client.auth.getUser();
+  if (!auth.user) throw new Error('unauthorized');
+
+  const name = input.name.trim();
+  if (name.length < 2) throw new Error('invalid_name');
+  if (!(input.kcalPer100g > 0)) throw new Error('invalid_kcal');
+
+  const { data, error } = await client
+    .from('food_database')
+    .insert({
+      name,
+      category: input.category || 'other',
+      kcal_per_100g: input.kcalPer100g,
+      protein_per_100g: Math.max(0, input.proteinPer100g),
+      carbs_per_100g: Math.max(0, input.carbsPer100g),
+      fat_per_100g: Math.max(0, input.fatPer100g),
+      fiber_per_100g: Math.max(0, input.fiberPer100g),
+      is_verified: false,
+      is_user_created: true,
+      created_by: auth.user.id,
+      source: 'manual',
+    })
+    .select('id')
+    .single();
+
+  if (error) throw new Error(error.message);
+  return String((data as Record<string, unknown>).id);
+}
