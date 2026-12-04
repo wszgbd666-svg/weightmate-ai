@@ -14,6 +14,7 @@ import {
   type GoalInput,
   type HealthRepository,
   type ProfilePatch,
+  type SubscriptionState,
 } from './repository';
 
 type Row = Record<string, unknown>;
@@ -377,6 +378,30 @@ export class SupabaseRepository implements HealthRepository {
       .eq('id', id)
       .eq('user_id', this.userId);
     if (error) throw new Error(error.message);
+  }
+
+  /**
+   * Reads the entitlement row. A missing row, a read failure or any non-active
+   * status all resolve to "not premium" — the client fails closed.
+   */
+  async loadSubscription(): Promise<SubscriptionState> {
+    const { data, error } = await this.client
+      .from('subscriptions')
+      .select('status,period_end,entitlement')
+      .eq('user_id', this.userId)
+      .eq('entitlement', 'premium')
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) return { isPremium: false, status: 'none', periodEnd: null };
+
+    const row = data as Row;
+    const status = (row.status as SubscriptionState['status']) ?? 'none';
+    return {
+      isPremium: status === 'active' || status === 'trial' || status === 'grace',
+      status,
+      periodEnd: (row.period_end as string | null) ?? null,
+    };
   }
 
   async loadDailyInsight(day: string): Promise<DailyInsightRecord | null> {

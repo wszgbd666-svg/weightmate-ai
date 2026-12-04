@@ -13,6 +13,7 @@ import {
   type ExerciseType,
   type MealType,
 } from '@weightmate/shared';
+import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { BarChart, LegendDot, LineChart } from '../../src/components/charts';
@@ -29,6 +30,7 @@ type Period = 'week' | 'month';
 export default function AnalyticsScreen() {
   const { c, spacing, radius } = useTheme();
   const { t, language } = useI18n();
+  const router = useRouter();
   const app = useApp();
   const d = useDashboard();
   const unit = app.profile?.unitSystem ?? 'metric';
@@ -110,6 +112,13 @@ export default function AnalyticsScreen() {
   );
 
   const exportReport = () => {
+    if (!app.isPremium && app.mode === 'supabase') {
+      Alert.alert(t('premium.locked'), t('premium.pdfLocked'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('premium.learnMore'), onPress: () => router.push('/(tabs)/profile') },
+      ]);
+      return;
+    }
     Alert.alert(t('analytics.exportPdf'), t('profile.notImplementedPdf'));
   };
 

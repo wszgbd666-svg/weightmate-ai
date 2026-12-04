@@ -3,6 +3,14 @@ import type { ChatMessage, Draft, EntityKind, EntityMap, HealthGoal, Profile } f
 export type ProfilePatch = Partial<Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>>;
 export type GoalInput = Omit<HealthGoal, 'id' | 'userId' | 'createdAt' | 'updatedAt'>;
 
+/** Subscription snapshot used for client-side feature gating. */
+export interface SubscriptionState {
+  /** True when the entitlement is active, in trial, or in billing grace. */
+  isPremium: boolean;
+  status: 'none' | 'trial' | 'active' | 'grace' | 'expired' | 'canceled';
+  periodEnd: string | null;
+}
+
 /** One cached AI daily insight per user per calendar day. */
 export interface DailyInsightRecord {
   day: string;
@@ -31,6 +39,12 @@ export interface HealthRepository {
   saveDailyInsight(input: { day: string; content: string; model: string | null }): Promise<DailyInsightRecord>;
   loadChatHistory(): Promise<ChatMessage[]>;
   saveChatHistory(messages: ChatMessage[]): Promise<void>;
+
+  /**
+   * Premium is granted by the RevenueCat webhook only. The client reads it to
+   * decide what to *show*; every privileged action is still enforced server-side.
+   */
+  loadSubscription(): Promise<SubscriptionState>;
 }
 
 export const TABLE_BY_KIND: Record<EntityKind, string> = {

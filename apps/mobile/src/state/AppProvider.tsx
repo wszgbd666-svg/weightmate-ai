@@ -26,7 +26,13 @@ import React, {
 } from 'react';
 import { createRepository } from '../data';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
-import type { DailyInsightRecord, GoalInput, HealthRepository, ProfilePatch } from '../data/repository';
+import type {
+  DailyInsightRecord,
+  GoalInput,
+  HealthRepository,
+  ProfilePatch,
+  SubscriptionState,
+} from '../data/repository';
 import { isTransientError, OfflineQueue } from '../data/offlineQueue';
 import { detectLanguage } from '../lib/env';
 import { nowIso } from '../lib/id';
@@ -80,6 +86,8 @@ interface AppContextValue extends Snapshot {
   /** Number of writes waiting for connectivity. */
   pendingCount: number;
   syncOutbox: () => Promise<{ synced: number; failed: number }>;
+  subscription: SubscriptionState;
+  isPremium: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -108,6 +116,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [subscription, setSubscription] = useState<SubscriptionState>({
+    isPremium: false,
+    status: 'none',
+    periodEnd: null,
+  });
   const queueRef = useRef<OfflineQueue | null>(null);
   const [fallbackLanguage] = useState<Language>(() => detectLanguage());
 
@@ -116,6 +129,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     repoRef.current = repo;
     queueRef.current = new OfflineQueue(AsyncStorage, userId);
     setPendingCount(await queueRef.current.size());
+    try {
+      setSubscription(await repo.loadSubscription());
+    } catch {
+      // Billing state must never block the app; fail closed to "free".
+      setSubscription({ isPremium: false, status: 'none', periodEnd: null });
+    }
     const next = await loadSnapshot(repo);
     setSnapshot(next);
     setPhase(next.profile?.heightCm ? 'ready' : 'onboarding');
@@ -409,6 +428,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveChatHistory,
       pendingCount,
       syncOutbox,
+      subscription,
+      isPremium: subscription.isPremium,
       refresh,
     }),
     [
@@ -434,6 +455,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveChatHistory,
       pendingCount,
       syncOutbox,
+      subscription,
       refresh,
     ],
   );

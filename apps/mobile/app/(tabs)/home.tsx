@@ -470,7 +470,23 @@ export default function HomeScreen() {
       {/* AI advice */}
       <SectionHeader title={t('home.aiAdvice')} />
       <Card>
-        {advice ? (
+        {!app.isPremium && app.mode === 'supabase' ? (
+          <>
+            <Row justify="flex-start" style={{ gap: 6 }}>
+              <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>
+                {t('premium.locked')}
+              </Text>
+            </Row>
+            <Text style={{ color: c.textSecondary, fontSize: 13, lineHeight: 19 }}>
+              {t('premium.aiDailyLocked')}
+            </Text>
+            <Button
+              label={t('premium.learnMore')}
+              variant="secondary"
+              onPress={() => router.push('/(tabs)/profile')}
+            />
+          </>
+        ) : advice ? (
           <Text style={{ color: c.text, fontSize: 14, lineHeight: 21 }}>{advice}</Text>
         ) : d.dataDays < 2 ? (
           <EmptyState title={t('home.aiAdviceEmpty')} hint={t('empty.ai')} />
@@ -490,13 +506,15 @@ export default function HomeScreen() {
           </Text>
         ) : null}
         {adviceError ? <Banner tone="warning" body={adviceError} /> : null}
-        <Button
-          label={advice ? t('home.regenerate') : t('home.generate')}
-          variant={advice ? 'secondary' : 'primary'}
-          onPress={() => void generate()}
-          loading={adviceState === 'loading'}
-          disabled={d.dataDays < 2}
-        />
+        {!app.isPremium && app.mode === 'supabase' ? null : (
+          <Button
+            label={advice ? t('home.regenerate') : t('home.generate')}
+            variant={advice ? 'secondary' : 'primary'}
+            onPress={() => void generate()}
+            loading={adviceState === 'loading'}
+            disabled={d.dataDays < 2}
+          />
+        )}
         <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 16 }}>
           {t('coach.disclaimer')}
         </Text>

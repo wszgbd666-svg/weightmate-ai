@@ -9,7 +9,13 @@ import {
   type Profile,
 } from '@weightmate/shared';
 import { nowIso, uid } from '../lib/id';
-import type { DailyInsightRecord, GoalInput, HealthRepository, ProfilePatch } from './repository';
+import type {
+  DailyInsightRecord,
+  GoalInput,
+  HealthRepository,
+  ProfilePatch,
+  SubscriptionState,
+} from './repository';
 
 const KEY = (userId: string, suffix: string) => `wm:v1:${userId}:${suffix}`;
 
@@ -176,6 +182,14 @@ export class LocalRepository implements HealthRepository {
   async saveChatHistory(messages: ChatMessage[]): Promise<void> {
     // Keep the last 40 turns, mirroring what the server stores.
     await writeJson(this.store, this.key('chat'), messages.slice(-40));
+  }
+
+  /**
+   * Local mode has no billing, so it is treated as a full-featured trial rather
+   * than pretending the user has no access. Nothing here is authoritative.
+   */
+  async loadSubscription(): Promise<SubscriptionState> {
+    return { isPremium: true, status: 'active', periodEnd: null };
   }
 
   /** Full local wipe — used by "delete account" in local mode. */
