@@ -46,6 +46,8 @@ export default function HomeScreen() {
   const [adviceAt, setAdviceAt] = useState<string | null>(null);
   const [adviceState, setAdviceState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [adviceError, setAdviceError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
 
   // Bug 8: read today's cached insight instead of re-billing the model on every
   // visit. The cache is keyed by local date, so it refreshes naturally tomorrow.
@@ -157,6 +159,46 @@ export default function HomeScreen() {
           body={d.flags.map((flag) => t(safetyKey(flag))).join(' ')}
         />
       ) : null}
+
+      {/* Offline outbox: only rendered when writes are actually waiting. */}
+      {app.pendingCount > 0 ? (
+        <Pressable
+          onPress={() => {
+            setSyncing(true);
+            void app
+              .syncOutbox()
+              .then(async (r) => {
+                if (r.synced > 0) {
+                  setSyncNote(t('offline.synced', { count: r.synced }));
+                  await app.refresh();
+                } else if (r.failed > 0) {
+                  setSyncNote(t('offline.failed', { count: r.failed }));
+                }
+              })
+              .finally(() => setSyncing(false));
+          }}
+          disabled={syncing}
+          style={{
+            backgroundColor: c.surfaceMuted,
+            borderRadius: radius.md,
+            padding: spacing.md,
+            gap: 2,
+          }}
+          accessibilityRole="button"
+        >
+          <Row>
+            <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>
+              {syncing ? t('offline.syncing') : t('offline.pending', { count: app.pendingCount })}
+            </Text>
+            <Text style={{ color: c.accent, fontSize: 12, fontWeight: '600' }}>
+              {syncing ? '' : t('common.retry')}
+            </Text>
+          </Row>
+          <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('offline.hint')}</Text>
+        </Pressable>
+      ) : null}
+
+      {syncNote ? <Banner tone="info" body={syncNote} /> : null}
 
       {/* Body overview */}
       <Card>

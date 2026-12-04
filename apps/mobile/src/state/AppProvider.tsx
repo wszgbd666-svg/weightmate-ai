@@ -14,6 +14,7 @@ import type {
   WeightRecord,
 } from '@weightmate/shared';
 import { sortRecordsDesc } from '@weightmate/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -26,7 +27,9 @@ import React, {
 import { createRepository } from '../data';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
 import type { DailyInsightRecord, GoalInput, HealthRepository, ProfilePatch } from '../data/repository';
+import { isTransientError, OfflineQueue } from '../data/offlineQueue';
 import { detectLanguage } from '../lib/env';
+import { nowIso } from '../lib/id';
 
 export type Phase = 'loading' | 'signedOut' | 'onboarding' | 'ready';
 
@@ -74,6 +77,9 @@ interface AppContextValue extends Snapshot {
   saveDailyInsight: (input: { day: string; content: string; model: string | null }) => Promise<void>;
   loadChatHistory: () => Promise<ChatMessage[]>;
   saveChatHistory: (messages: ChatMessage[]) => Promise<void>;
+  /** Number of writes waiting for connectivity. */
+  pendingCount: number;
+  syncOutbox: () => Promise<{ synced: number; failed: number }>;
   refresh: () => Promise<void>;
 }
 
@@ -101,11 +107,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const queueRef = useRef<OfflineQueue | null>(null);
   const [fallbackLanguage] = useState<Language>(() => detectLanguage());
 
   const attach = useCallback(async (userId: string) => {
     const repo = createRepository(userId);
     repoRef.current = repo;
+    queueRef.current = new OfflineQueue(AsyncStorage, userId);
+    setPendingCount(await queueRef.current.size());
     const next = await loadSnapshot(repo);
     setSnapshot(next);
     setPhase(next.profile?.heightCm ? 'ready' : 'onboarding');
@@ -211,17 +221,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addRecord = useCallback(
     <K extends EntityKind>(kind: K, draft: Draft<EntityMap[K]>) =>
       withBusy(async () => {
-        const row = await requireRepo().insert(kind, draft);
-        // Re-sort with the shared comparator instead of unshifting, so the list
-        // looks the same after an insert as it does after a refresh.
-        setSnapshot(
-          (s) =>
-            ({
-              ...s,
-              [kind]: sortRecordsDesc(kind, [row, ...s[kind]] as EntityMap[K][]),
-            }) as Snapshot,
-        );
-        return row;
+        const repo = requireRepo();
+        const tempId = `local-${Date.now()}`;
+        try {
+          const row = await repo.insert(kind, draft);
+          setSnapshot(
+            (s) =>
+              ({
+                ...s,
+                [kind]: sortRecordsDesc(kind, [row, ...s[kind]] as EntityMap[K][]),
+              }) as Snapshot,
+          );
+          return row;
+        } catch (e) {
+          // Only transport failures are queued — see offlineQueue.ts.
+          if (!isTransientError(e) || !queueRef.current) throw e;
+
+          await queueRef.current.enqueue({
+            kind: 'insert',
+            entity: kind,
+            recordId: tempId,
+            payload: draft,
+            error: e,
+          });
+          setPendingCount((n) => n + 1);
+
+          // Optimistic row so the user sees their entry immediately; the next
+          // successful refresh replaces it with the persisted version.
+          const optimistic = {
+            ...draft,
+            id: tempId,
+            userId: repo.mode === 'local' ? 'local' : 'pending',
+            createdAt: nowIso(),
+          } as EntityMap[K];
+          setSnapshot(
+            (s) =>
+              ({
+                ...s,
+                [kind]: sortRecordsDesc(kind, [optimistic, ...s[kind]] as EntityMap[K][]),
+              }) as Snapshot,
+          );
+          return optimistic;
+        }
       }),
     [withBusy],
   );
@@ -229,20 +270,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateRecord = useCallback(
     <K extends EntityKind>(kind: K, id: string, patch: Partial<EntityMap[K]>) =>
       withBusy(async () => {
-        const row = await requireRepo().update(kind, id, patch);
-        setSnapshot(
-          (s) =>
-            ({
-              ...s,
-              [kind]: sortRecordsDesc(
-                kind,
-                (s[kind] as Array<{ id: string }>).map((r) => (r.id === id ? row : r)) as EntityMap[K][],
-              ),
-            }) as Snapshot,
-        );
+        const repo = requireRepo();
+        try {
+          const row = await repo.update(kind, id, patch);
+          setSnapshot(
+            (s) =>
+              ({
+                ...s,
+                [kind]: sortRecordsDesc(
+                  kind,
+                  (s[kind] as Array<{ id: string }>).map((r) => (r.id === id ? row : r)) as EntityMap[K][],
+                ),
+              }) as Snapshot,
+          );
+        } catch (e) {
+          if (!isTransientError(e) || !queueRef.current) throw e;
+          await queueRef.current.enqueue({
+            kind: 'update',
+            entity: kind,
+            recordId: id,
+            payload: patch,
+            error: e,
+          });
+          setPendingCount((n) => n + 1);
+          setSnapshot(
+            (s) =>
+              ({
+                ...s,
+                [kind]: sortRecordsDesc(
+                  kind,
+                  (s[kind] as Array<{ id: string }>).map((r) =>
+                    r.id === id ? ({ ...r, ...patch } as EntityMap[K]) : r,
+                  ) as EntityMap[K][],
+                ),
+              }) as Snapshot,
+          );
+        }
       }),
     [withBusy],
   );
+
+  /** Replays queued writes. Returns how many landed so the UI can report it. */
+  const syncOutbox = useCallback(async () => {
+    const queue = queueRef.current;
+    const repo = repoRef.current;
+    if (!queue || !repo) return { synced: 0, failed: 0 };
+
+    const result = await queue.flush(async (op) => {
+      if (op.kind === 'insert') {
+        await repo.insert(op.entity as EntityKind, op.payload as never);
+      } else if (op.kind === 'update') {
+        await repo.update(op.entity as EntityKind, op.recordId, op.payload as never);
+      } else {
+        await repo.remove(op.entity as EntityKind, op.recordId);
+      }
+    });
+
+    setPendingCount(result.remaining);
+    return { synced: result.synced, failed: result.failed };
+  }, []);
 
   const removeRecord = useCallback(
     (kind: EntityKind, id: string) =>
@@ -262,10 +348,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     const repo = repoRef.current;
     if (!repo) return;
+    // Drain the outbox first so the reload includes everything that was queued
+    // while offline — otherwise the user would watch their entries disappear.
+    await syncOutbox();
     const next = await loadSnapshot(repo);
     setSnapshot(next);
     setPhase(next.profile?.heightCm ? 'ready' : 'onboarding');
-  }, []);
+  }, [syncOutbox]);
 
   const loadDailyInsight = useCallback(async (day: string) => {
     const repo = repoRef.current;
@@ -318,6 +407,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveDailyInsight,
       loadChatHistory,
       saveChatHistory,
+      pendingCount,
+      syncOutbox,
       refresh,
     }),
     [
@@ -341,6 +432,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveDailyInsight,
       loadChatHistory,
       saveChatHistory,
+      pendingCount,
+      syncOutbox,
       refresh,
     ],
   );
