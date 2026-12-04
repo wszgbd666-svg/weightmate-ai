@@ -92,12 +92,18 @@ jobs:
           cp -r .next/static "$BASE/.next/static"
           if [ -d public ]; then cp -r public "$BASE/public"; fi
 
-          tar -czf /tmp/admin-standalone.tar.gz -C "$BASE" .
+          # Archive the WHOLE .next/standalone tree, not just the app folder:
+          # in a monorepo the traced node_modules and workspace packages live one
+          # level above apps/admin, and they are required at runtime.
+          tar -czf /tmp/admin-standalone.tar.gz -C .next/standalone .
           ls -lh /tmp/admin-standalone.tar.gz
 
           tar -tzf /tmp/admin-standalone.tar.gz > /tmp/tar-list.txt
-          echo "--- first 12 entries ---"
+          echo "--- top-level entries ---"
           head -12 /tmp/tar-list.txt
+          echo "--- size breakdown ---"
+          du -sh .next/standalone/node_modules 2>/dev/null || echo "no root node_modules"
+          du -sh .next/standalone/packages 2>/dev/null || echo "no root packages"
 
       - name: Upload admin artifact
         uses: actions/upload-artifact@v4
