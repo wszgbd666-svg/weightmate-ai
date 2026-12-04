@@ -40,7 +40,11 @@ const nextConfig = {
   // (the production host only has 1.7GB RAM); the artifact is copied to the
   // server and started with `node server.js` — no npm install there.
   output: 'standalone',
-  outputFileTracingRoot: repoRoot,
+  experimental: {
+    // Next 14 only reads this under `experimental`. Without it the tracer misses
+    // the workspace package and the standalone bundle starts without it.
+    outputFileTracingRoot: repoRoot,
+  },
 
   async headers() {
     return [
