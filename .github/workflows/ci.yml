@@ -58,6 +58,24 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
 
+      # Next.js standalone output: .next/standalone contains a minimal
+      # node_modules, so the production host never runs npm install or a build.
+      - name: Package standalone server
+        working-directory: apps/admin
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+          tar -czf /tmp/admin-standalone.tar.gz -C .next/standalone .
+          ls -lh /tmp/admin-standalone.tar.gz
+
+      - name: Upload admin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-standalone
+          path: /tmp/admin-standalone.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Bundle mobile app
         working-directory: apps/mobile
         env:

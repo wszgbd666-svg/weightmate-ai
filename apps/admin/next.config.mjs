@@ -1,4 +1,10 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 /** @type {import('next').NextConfig} */
+
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(projectRoot, '../..');
 
 const isDev = process.env.NODE_ENV !== 'production';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
@@ -29,6 +35,13 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ['@weightmate/shared'],
+
+  // Produces .next/standalone with a trimmed node_modules. The build runs in CI
+  // (the production host only has 1.7GB RAM); the artifact is copied to the
+  // server and started with `node server.js` — no npm install there.
+  output: 'standalone',
+  outputFileTracingRoot: repoRoot,
+
   async headers() {
     return [
       {
