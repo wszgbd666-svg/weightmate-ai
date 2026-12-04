@@ -67,23 +67,37 @@ jobs:
       - name: Package standalone server
         working-directory: apps/admin
         run: |
-          set -euo pipefail
+          # No `pipefail` here: `tar -t | head` makes tar exit on SIGPIPE and would
+          # be reported as a build failure even though the archive is fine.
+          set -eu
+
+          echo "--- .next top level ---"
+          ls -la .next | head -20 || true
+
           if [ -f .next/standalone/server.js ]; then
             BASE=.next/standalone
           elif [ -f .next/standalone/apps/admin/server.js ]; then
             BASE=.next/standalone/apps/admin
           else
-            echo "standalone output not found; tree:"
-            find .next/standalone -maxdepth 3 -name server.js 2>/dev/null || true
+            echo "::error::standalone output not found"
+            echo "--- searching for server.js ---"
+            find .next -maxdepth 4 -name server.js 2>/dev/null || true
+            echo "--- standalone tree ---"
+            find .next/standalone -maxdepth 3 -type d 2>/dev/null || true
             exit 1
           fi
+
           echo "standalone root: $BASE"
           mkdir -p "$BASE/.next"
           cp -r .next/static "$BASE/.next/static"
           if [ -d public ]; then cp -r public "$BASE/public"; fi
+
           tar -czf /tmp/admin-standalone.tar.gz -C "$BASE" .
           ls -lh /tmp/admin-standalone.tar.gz
-          tar -tzf /tmp/admin-standalone.tar.gz | head -12
+
+          tar -tzf /tmp/admin-standalone.tar.gz > /tmp/tar-list.txt
+          echo "--- first 12 entries ---"
+          head -12 /tmp/tar-list.txt
 
       - name: Upload admin artifact
         uses: actions/upload-artifact@v4
