@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { AppProvider } from '../src/state/AppProvider';
 import { useTheme } from '../src/theme';
 
@@ -37,9 +38,16 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <RootNavigator />
-      </AppProvider>
+      {/* Outermost boundary: a render crash shows a recovery screen instead of a
+          white window, and the user's local records are untouched. */}
+      <ErrorBoundary>
+        <AppProvider>
+          <RootNavigator />
+        </AppProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
+
+/** Expo Router also uses this to render route-level failures. */
+export { ErrorBoundary } from '../src/components/ErrorBoundary';

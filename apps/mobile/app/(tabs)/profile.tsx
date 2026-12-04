@@ -5,7 +5,7 @@ import { Alert, Pressable, Share, Switch, Text, View } from 'react-native';
 import { ChevronIcon, LockIcon } from '../../src/components/icons';
 import { Banner, Button, Card, Divider, Row, Screen, SectionHeader, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
-import { appVersion, isRevenueCatConfigured, isSupabaseConfigured } from '../../src/lib/env';
+import { appVersion, isSupabaseConfigured } from '../../src/lib/env';
 import { activityKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -231,18 +231,36 @@ export default function ProfileScreen() {
       <Card>
         <Row>
           <View>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{t('sub.free')}</Text>
-            <Text style={{ color: c.textTertiary, fontSize: 12 }}>{t('sub.trial')}</Text>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
+              {app.isPremium ? t('premium.title') : t('sub.free')}
+            </Text>
+            <Text style={{ color: c.textTertiary, fontSize: 12 }}>
+              {app.subscription.status === 'none'
+                ? t('sub.trial')
+                : app.subscription.periodEnd
+                  ? `${app.subscription.status} · ${new Date(app.subscription.periodEnd).toLocaleDateString(
+                      app.language === 'zh' ? 'zh-CN' : 'en-US',
+                    )}`
+                  : app.subscription.status}
+            </Text>
           </View>
           <View
             style={{
               paddingHorizontal: 10,
               paddingVertical: 4,
               borderRadius: radius.pill,
-              backgroundColor: c.surfaceMuted,
+              backgroundColor: app.isPremium ? c.accentSoft : c.surfaceMuted,
             }}
           >
-            <Text style={{ color: c.textSecondary, fontSize: 11 }}>{isRevenueCatConfigured ? 'RC' : '—'}</Text>
+            <Text
+              style={{
+                color: app.isPremium ? c.accent : c.textSecondary,
+                fontSize: 11,
+                fontWeight: '600',
+              }}
+            >
+              {app.mode === 'local' ? 'LOCAL' : app.isPremium ? 'PREMIUM' : 'FREE'}
+            </Text>
           </View>
         </Row>
         <Button
