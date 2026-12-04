@@ -26,12 +26,14 @@ import React, {
 } from 'react';
 import { createRepository } from '../data';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
-import type {
-  DailyInsightRecord,
-  GoalInput,
-  HealthRepository,
-  ProfilePatch,
-  SubscriptionState,
+import {
+  DEFAULT_PREFERENCES,
+  type DailyInsightRecord,
+  type GoalInput,
+  type HealthRepository,
+  type ProfilePatch,
+  type SubscriptionState,
+  type UserPreferences,
 } from '../data/repository';
 import { isTransientError, OfflineQueue } from '../data/offlineQueue';
 import { detectLanguage } from '../lib/env';
@@ -88,6 +90,8 @@ interface AppContextValue extends Snapshot {
   syncOutbox: () => Promise<{ synced: number; failed: number }>;
   subscription: SubscriptionState;
   isPremium: boolean;
+  preferences: UserPreferences;
+  savePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -121,6 +125,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     status: 'none',
     periodEnd: null,
   });
+  const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const queueRef = useRef<OfflineQueue | null>(null);
   const [fallbackLanguage] = useState<Language>(() => detectLanguage());
 
@@ -134,6 +139,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Billing state must never block the app; fail closed to "free".
       setSubscription({ isPremium: false, status: 'none', periodEnd: null });
+    }
+    try {
+      setPreferences(await repo.loadPreferences());
+    } catch {
+      // A preference read failure must not silently enable data sharing.
+      setPreferences({ ...DEFAULT_PREFERENCES, aiDataSharing: false });
     }
     const next = await loadSnapshot(repo);
     setSnapshot(next);
@@ -329,6 +340,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [withBusy],
   );
 
+  const savePreferences = useCallback(async (patch: Partial<UserPreferences>) => {
+    const repo = repoRef.current;
+    if (!repo) return;
+    const next = await repo.savePreferences(patch);
+    setPreferences(next);
+  }, []);
+
   /** Replays queued writes. Returns how many landed so the UI can report it. */
   const syncOutbox = useCallback(async () => {
     const queue = queueRef.current;
@@ -430,6 +448,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncOutbox,
       subscription,
       isPremium: subscription.isPremium,
+      preferences,
+      savePreferences,
       refresh,
     }),
     [
@@ -456,6 +476,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pendingCount,
       syncOutbox,
       subscription,
+      preferences,
+      savePreferences,
       refresh,
     ],
   );

@@ -30,6 +30,8 @@ export interface CoachContext {
   waterDaily: { date: string; ml: number }[];
   sleepDaily: { date: string; minutes: number; quality: number }[];
   safetyFlags: string[];
+  /** 'disabled' means the user opted out — every record array is empty by design. */
+  dataSharing?: 'enabled' | 'disabled';
 }
 
 interface FunctionError {

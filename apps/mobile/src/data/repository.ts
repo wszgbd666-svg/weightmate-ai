@@ -3,6 +3,14 @@ import type { ChatMessage, Draft, EntityKind, EntityMap, HealthGoal, Profile } f
 export type ProfilePatch = Partial<Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>>;
 export type GoalInput = Omit<HealthGoal, 'id' | 'userId' | 'createdAt' | 'updatedAt'>;
 
+/** Privacy and personalisation flags. Defaults are permissive but explicit. */
+export interface UserPreferences {
+  /** When false, no health records are sent to the model at all. */
+  aiDataSharing: boolean;
+}
+
+export const DEFAULT_PREFERENCES: UserPreferences = { aiDataSharing: true };
+
 /** Subscription snapshot used for client-side feature gating. */
 export interface SubscriptionState {
   /** True when the entitlement is active, in trial, or in billing grace. */
@@ -45,6 +53,10 @@ export interface HealthRepository {
    * decide what to *show*; every privileged action is still enforced server-side.
    */
   loadSubscription(): Promise<SubscriptionState>;
+
+  /** Privacy flags. Implementations must return DEFAULT_PREFERENCES when unset. */
+  loadPreferences(): Promise<UserPreferences>;
+  savePreferences(patch: Partial<UserPreferences>): Promise<UserPreferences>;
 }
 
 export const TABLE_BY_KIND: Record<EntityKind, string> = {

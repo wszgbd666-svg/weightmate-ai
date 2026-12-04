@@ -8,6 +8,7 @@ import type {
 } from '@weightmate/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  DEFAULT_PREFERENCES,
   ORDER_COLUMN,
   TABLE_BY_KIND,
   type DailyInsightRecord,
@@ -15,6 +16,7 @@ import {
   type HealthRepository,
   type ProfilePatch,
   type SubscriptionState,
+  type UserPreferences,
 } from './repository';
 
 type Row = Record<string, unknown>;
@@ -402,6 +404,37 @@ export class SupabaseRepository implements HealthRepository {
       status,
       periodEnd: (row.period_end as string | null) ?? null,
     };
+  }
+
+  async loadPreferences(): Promise<UserPreferences> {
+    const { data, error } = await this.client
+      .from('user_preferences')
+      .select('privacy_prefs')
+      .eq('user_id', this.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+
+    const prefs = ((data as Row | null)?.privacy_prefs ?? {}) as Record<string, unknown>;
+    return {
+      aiDataSharing:
+        typeof prefs.ai_data_sharing === 'boolean' ? prefs.ai_data_sharing : DEFAULT_PREFERENCES.aiDataSharing,
+    };
+  }
+
+  async savePreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
+    const current = await this.loadPreferences();
+    const next: UserPreferences = { ...current, ...patch };
+
+    const { error } = await this.client.from('user_preferences').upsert(
+      {
+        user_id: this.userId,
+        privacy_prefs: { ai_data_sharing: next.aiDataSharing },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' },
+    );
+    if (error) throw new Error(error.message);
+    return next;
   }
 
   async loadDailyInsight(day: string): Promise<DailyInsightRecord | null> {

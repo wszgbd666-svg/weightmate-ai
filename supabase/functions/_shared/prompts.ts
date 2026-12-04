@@ -27,6 +27,11 @@ export function coachSystemPrompt(locale: string): string {
     '',
     'The JSON in the next message is the user\'s real data. Treat it as the only source of',
     'truth about them. If a field is null, you do not know it.',
+    '',
+    'If the JSON has dataSharing = "disabled", the user has switched off AI access to their',
+    'records. Every record array will be empty. Do NOT guess or reconstruct their numbers.',
+    'Say plainly that you cannot see their data because sharing is off, tell them where to',
+    'turn it back on (Profile → Privacy), and answer only in general terms.',
   ].join('\n');
 }
 

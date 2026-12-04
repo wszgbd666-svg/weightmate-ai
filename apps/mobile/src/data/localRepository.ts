@@ -9,12 +9,14 @@ import {
   type Profile,
 } from '@weightmate/shared';
 import { nowIso, uid } from '../lib/id';
-import type {
-  DailyInsightRecord,
-  GoalInput,
-  HealthRepository,
-  ProfilePatch,
-  SubscriptionState,
+import {
+  DEFAULT_PREFERENCES,
+  type DailyInsightRecord,
+  type GoalInput,
+  type HealthRepository,
+  type ProfilePatch,
+  type SubscriptionState,
+  type UserPreferences,
 } from './repository';
 
 const KEY = (userId: string, suffix: string) => `wm:v1:${userId}:${suffix}`;
@@ -190,6 +192,21 @@ export class LocalRepository implements HealthRepository {
    */
   async loadSubscription(): Promise<SubscriptionState> {
     return { isPremium: true, status: 'active', periodEnd: null };
+  }
+
+  async loadPreferences(): Promise<UserPreferences> {
+    const stored = await readJson<Partial<UserPreferences> | null>(
+      this.store,
+      this.key('prefs'),
+      null,
+    );
+    return { ...DEFAULT_PREFERENCES, ...(stored ?? {}) };
+  }
+
+  async savePreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
+    const next = { ...(await this.loadPreferences()), ...patch };
+    await writeJson(this.store, this.key('prefs'), next);
+    return next;
   }
 
   /** Full local wipe — used by "delete account" in local mode. */

@@ -100,6 +100,7 @@ export default function HomeScreen() {
         water: app.water,
         sleep: app.sleep,
         safetyFlags: d.flags,
+        aiDataSharing: app.preferences.aiDataSharing,
       });
       const result = await generateDailyInsight(context);
       setAdvice(result.content);

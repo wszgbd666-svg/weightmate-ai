@@ -29,8 +29,20 @@ export function buildCoachContext(input: {
   water: WaterRecord[];
   sleep: SleepRecord[];
   safetyFlags: string[];
+  /** When false the user has opted out: no records leave the device. */
+  aiDataSharing?: boolean;
 }): CoachContext {
-  const { profile, goal, weight, food, exercise, water, sleep, safetyFlags } = input;
+  const { profile, goal, safetyFlags } = input;
+  const sharing = input.aiDataSharing !== false;
+
+  // Privacy switch: with sharing off, every record array is emptied before the
+  // payload is built, so nothing can leak through a code path we forgot about.
+  const weight = sharing ? input.weight : [];
+  const food = sharing ? input.food : [];
+  const exercise = sharing ? input.exercise : [];
+  const water = sharing ? input.water : [];
+  const sleep = sharing ? input.sleep : [];
+
   const series = weightSeries(weight).slice(-30);
   const latest = latestWeight(weight);
 
@@ -83,6 +95,7 @@ export function buildCoachContext(input: {
     .filter((v): v is NonNullable<typeof v> => v !== null);
 
   return {
+    dataSharing: sharing ? 'enabled' : 'disabled',
     locale: profile?.language ?? 'zh',
     unitSystem: profile?.unitSystem ?? 'metric',
     profile: {

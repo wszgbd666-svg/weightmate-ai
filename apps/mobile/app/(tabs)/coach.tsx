@@ -92,6 +92,7 @@ export default function CoachScreen() {
         water: app.water,
         sleep: app.sleep,
         safetyFlags: d.flags,
+        aiDataSharing: app.preferences.aiDataSharing,
       });
       const result = await askCoach({
         messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),

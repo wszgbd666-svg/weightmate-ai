@@ -250,6 +250,30 @@ for (const { name, make } of implementations) {
       assert.ok(rows[0]!.recordedAt > rows[rows.length - 1]!.recordedAt);
     });
 
+    it('preferences default to sharing on and round-trip a change', async () => {
+      const { repo } = make();
+
+      assert.deepEqual(await repo.loadPreferences(), { aiDataSharing: true });
+
+      const saved = await repo.savePreferences({ aiDataSharing: false });
+      assert.equal(saved.aiDataSharing, false);
+      assert.equal((await repo.loadPreferences()).aiDataSharing, false);
+
+      // Partial patch keeps the untouched keys.
+      const again = await repo.savePreferences({});
+      assert.equal(again.aiDataSharing, false);
+    });
+
+    it('subscription defaults to not premium', async () => {
+      const { repo } = make();
+      const state = await repo.loadSubscription();
+      assert.equal(typeof state.isPremium, 'boolean');
+      // Local mode is a full-featured trial; Supabase mode must fail closed.
+      if (repo.mode === 'supabase') {
+        assert.equal(state.isPremium, false);
+      }
+    });
+
     it('saveGoal() leaves exactly one active goal', async () => {
       const { repo, client } = make();
       await repo.saveGoal({

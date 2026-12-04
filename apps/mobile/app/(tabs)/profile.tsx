@@ -173,6 +173,25 @@ export default function ProfileScreen() {
       <Card>
         <Row>
           <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontSize: 14 }}>{t('privacy.aiSharing')}</Text>
+            <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 15 }}>
+              {t('privacy.aiSharingHint')}
+            </Text>
+          </View>
+          <Switch
+            value={app.preferences.aiDataSharing}
+            onValueChange={(value) => void app.savePreferences({ aiDataSharing: value })}
+            trackColor={{ true: c.accent, false: c.borderStrong }}
+          />
+        </Row>
+        {!app.preferences.aiDataSharing ? (
+          <Text style={{ color: c.warning, fontSize: 11, fontWeight: '600' }}>
+            {t('privacy.aiSharingOff')}
+          </Text>
+        ) : null}
+        <Divider />
+        <Row>
+          <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.cycleTracking')}</Text>
             <Text style={{ color: c.textTertiary, fontSize: 11 }}>
               {t('safety.disclaimer')}
