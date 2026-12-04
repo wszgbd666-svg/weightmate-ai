@@ -19,7 +19,7 @@
 | Lint | 0 error / 0 warning |
 | 移动端打包 | 成功（1114 modules → 3.56 MB Hermes bundle） |
 | 管理后台运行 | 成功（页面 200，安全响应头生效） |
-| 管理后台构建 | **被宿主机 EPERM 阻塞**，三次针对性尝试均失败，日志见 `docs/next-build-eprem.log` |
+| 管理后台构建 | ✅ **GitHub Actions (Ubuntu) 通过** —— 证明 Windows 上的 EPERM 是环境问题 |
 
 一句话结论：**P0 数据安全问题全部修复，并由 126 个自动化测试锁定；数据库迁移已在真实 Postgres 上跑通，并因此发现并修复了一个会让「经期数据隐私开关」完全失效的 RLS 漏洞（N16）。**
 
@@ -182,7 +182,11 @@ uncaughtException [Error: EPERM: operation not permitted,
 3. 关闭沙箱运行 → 仍 EPERM
 4. 写 `--require` shim 拦截 `fs.writeFileSync` / `fs.promises.writeFile` / `fs.promises.open` / `fs.openSync` → Next 的 trace 写入绕过了这些入口，仍 EPERM
 
-WSL 方案因工具层安全规则禁止执行 `wsl.exe` 而无法尝试。结论：属宿主机文件过滤驱动限制，需在普通机器或 CI 上验证。日志保留在 `docs/next-build-eprem.log`。
+WSL 方案因工具层安全规则禁止执行 `wsl.exe` 而无法尝试。
+
+**最终定位**：本机安装的火绒（`HipsTray` + `wsctrlsvc`）接管了 Defender（`Get-MpPreference` 报 `0x800106ba`），其 HIPS 同时拦截了三个不同工具的写入 —— `next build` 的 `.next/trace`、`vitest` 的临时模块缓存、Docker 的 `daemon.json` 重命名。三者是同一根因。
+
+**结论（已证实）**：同一份代码在 GitHub Actions 的 Ubuntu runner 上 `next build` 一次通过（run #1 全绿）。因此 Windows 侧的失败属宿主环境问题，与代码无关。日志保留在 `docs/next-build-eprem.log`。
 
 ### 4.4 测试工具说明
 
@@ -220,7 +224,7 @@ WSL 方案因工具层安全规则禁止执行 `wsl.exe` 而无法尝试。结�
 | # | 问题 | 严重度 | 说明 |
 | --- | --- | --- | --- |
 | R1 | 数据库改动未在**真实 Supabase 项目**上验证 | P1（验证缺口） | 已在 PGlite 真实 Postgres 上跑通 9 个迁移 + 25 条 RLS/约束/事务测试，但 GoTrue/PostgREST/Storage 的平台行为仍需在真实项目上冒烟 |
-| R2 | `next build` 未验证 | P1（环境） | 宿主机 EPERM，四种手段均失败；需在普通机器或 CI 上跑一次 |
+| R2 | ~~`next build` 未验证~~ | ✅ 已解决 | 已在 GitHub Actions 的 Ubuntu runner 上通过（run #1），证实 Windows 侧的 EPERM 由本机安全软件引起 |
 | R3 | 客户端无 Premium 权益控制 | P1 | 免费用户当前可用全部功能，商业化闭环未完成 |
 | R4 | 无离线队列 / 同步冲突处理 | P2 | 断网写入失败；多设备并发后写覆盖先写 |
 | R5 | 无 E2E 与真机测试 | P2 | 仅验证到 bundle 级别，未做视觉与交互回归 |

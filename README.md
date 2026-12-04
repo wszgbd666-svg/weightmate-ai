@@ -138,9 +138,10 @@ for the full audit, including the one environment blocker left (`next build`).
    real Supabase project** — Docker Desktop is broken on the build host. Run
    `supabase db push` plus a smoke test before trusting the platform layer
    (GoTrue / PostgREST / Storage).
-2. **`next build` cannot run on the build host** — it fails opening
-   `<distDir>/trace` (EPERM) while `tsc` and `next dev` are clean. Four workarounds
-   were tried and failed; see `docs/next-build-eprem.log`.
+2. **`next build` cannot run on the *Windows dev host*** — the local security
+   suite (Huorong HIPS) blocks writes to `<distDir>/trace` (EPERM). The same commit
+   builds cleanly in GitHub Actions on Ubuntu, so this is host-specific; see
+   `docs/next-build-eprem.log`.
 3. No offline write queue: local mode is offline-first, Supabase mode requires network.
 4. AI answers are not streamed (single response, simpler error handling).
 5. Meal plans (`meal_plans`) have a table and a prompt but no UI yet.
