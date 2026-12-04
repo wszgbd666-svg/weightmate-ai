@@ -28,7 +28,11 @@ Next.js operations console, and a Supabase backend with Row Level Security.
 | Phone OTP login | ✅ code complete | Needs a real SMS provider in Supabase |
 | Local-only mode (no backend) | ✅ working | Clearly labelled in the UI |
 | Profile: language (zh/en), units (metric/imperial), cycle opt-in, data export, account deletion | ✅ working | Export shares a JSON file via the OS share sheet |
-| Subscriptions / Premium gating | ⛔ not implemented | RevenueCat key + paywall UI pending |
+| Offline write queue | ✅ working | Transport failures are queued, replayed in order, retried 3× and surfaced on the home screen |
+| Premium gating | ✅ client side | Daily insight + PDF export are gated; the paywall itself needs RevenueCat |
+| AI safety gate | ✅ working | Extreme rates, purging, laxatives, long fasts and self-harm are refused before any model call |
+| AI data-sharing switch | ✅ working | Off = every record array is emptied before the payload is built |
+| User-created foods | ✅ working | Saved privately (RLS: owner-only), never enters the curated catalogue |
 | Apple Health / Health Connect sync | ⛔ not implemented | Requires a native build + permissions flow |
 | PDF weekly/monthly export | ⛔ not implemented | |
 | Push notifications | ⛔ not implemented | |
@@ -114,7 +118,7 @@ cd apps/admin && npm run dev        # http://localhost:3001
 ## 5. Testing
 
 ```bash
-npm run test:all                 # 126 tests: 77 domain + 24 repository contract + 25 database
+npm run test:all                 # 184 tests: 109 domain + 50 mobile + 25 database
 npm run typecheck                # shared + mobile + admin, strict mode
 cd apps/mobile && npx eslint .   # 0 error / 0 warning
 cd apps/mobile && npx expo export --platform ios   # production bundle check
@@ -142,9 +146,10 @@ for the full audit, including the one environment blocker left (`next build`).
    suite (Huorong HIPS) blocks writes to `<distDir>/trace` (EPERM). The same commit
    builds cleanly in GitHub Actions on Ubuntu, so this is host-specific; see
    `docs/next-build-eprem.log`.
-3. No offline write queue: local mode is offline-first, Supabase mode requires network.
+3. Multi-device conflict resolution is last-write-wins; there is no merge strategy.
 4. AI answers are not streamed (single response, simpler error handling).
 5. Meal plans (`meal_plans`) have a table and a prompt but no UI yet.
-6. Premium entitlement is not enforced in the client — the paywall is not built.
+6. The paywall itself is not built — entitlement gating works, but there is no way
+   to purchase yet (needs RevenueCat products).
 7. Food database ships with 50 verified items — a real launch needs a licensed source.
 8. No E2E or on-device tests; verification stops at the bundle boundary.
