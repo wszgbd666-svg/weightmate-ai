@@ -60,13 +60,30 @@ jobs:
 
       # Next.js standalone output: .next/standalone contains a minimal
       # node_modules, so the production host never runs npm install or a build.
+      #
+      # In a monorepo with outputFileTracingRoot at the repo root, the server
+      # lands in .next/standalone/apps/admin/server.js, not at the root. Detect
+      # both layouts instead of assuming one.
       - name: Package standalone server
         working-directory: apps/admin
         run: |
-          cp -r .next/static .next/standalone/.next/static
-          if [ -d public ]; then cp -r public .next/standalone/public; fi
-          tar -czf /tmp/admin-standalone.tar.gz -C .next/standalone .
+          set -euo pipefail
+          if [ -f .next/standalone/server.js ]; then
+            BASE=.next/standalone
+          elif [ -f .next/standalone/apps/admin/server.js ]; then
+            BASE=.next/standalone/apps/admin
+          else
+            echo "standalone output not found; tree:"
+            find .next/standalone -maxdepth 3 -name server.js 2>/dev/null || true
+            exit 1
+          fi
+          echo "standalone root: $BASE"
+          mkdir -p "$BASE/.next"
+          cp -r .next/static "$BASE/.next/static"
+          if [ -d public ]; then cp -r public "$BASE/public"; fi
+          tar -czf /tmp/admin-standalone.tar.gz -C "$BASE" .
           ls -lh /tmp/admin-standalone.tar.gz
+          tar -tzf /tmp/admin-standalone.tar.gz | head -12
 
       - name: Upload admin artifact
         uses: actions/upload-artifact@v4
