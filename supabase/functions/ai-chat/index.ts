@@ -2,6 +2,7 @@ import { checkQuota, requireUser, serviceClient } from '../_shared/auth.ts';
 import { callModel, isConfigured, logUsage, type ModelMessage } from '../_shared/ai.ts';
 import { error, json, preflight } from '../_shared/cors.ts';
 import { coachSystemPrompt, contextMessage } from '../_shared/prompts.ts';
+import { assessPromptRisk, cautionNote, safeReply } from '../_shared/safety.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return preflight();
@@ -49,6 +50,33 @@ Deno.serve(async (req) => {
         content: String(m.content).slice(0, 2000),
       })),
     ];
+
+    // Safety gate: a dangerous request never reaches the model. Deterministic,
+    // free, and it cannot be argued out of by a clever prompt.
+    const lastUserMessage = [...messages].reverse().find((m: { role: string }) => m.role === 'user');
+    const risk = assessPromptRisk(String(lastUserMessage?.content ?? ''));
+    if (risk.level === 'block') {
+      await logUsage(supabase, {
+        user_id: caller.id,
+        function_name: 'ai-chat:blocked',
+        model: null,
+        tokens_in: 0,
+        tokens_out: 0,
+        cost_usd: 0,
+        latency_ms: Date.now() - started,
+        status: 'ok',
+      });
+      return json({
+        content: safeReply(risk, context?.locale ?? 'zh'),
+        model: 'safety-filter',
+        blocked: true,
+        reasons: risk.reasons.map((r) => r.code),
+        usage: { in: 0, out: 0, remaining: quota.limit - quota.used },
+      });
+    }
+
+    const note = cautionNote(risk, context?.locale ?? 'zh');
+    if (note) payload.splice(2, 0, { role: 'system', content: note });
 
     const result = await callModel({ messages: payload, temperature: 0.4, maxTokens: 900 });
 

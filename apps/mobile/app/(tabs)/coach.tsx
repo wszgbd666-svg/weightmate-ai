@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@weightmate/shared';
+import { assessPromptRisk, type ChatMessage } from '@weightmate/shared';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,7 +21,7 @@ import { useTheme } from '../../src/theme';
 
 export default function CoachScreen() {
   const { c, spacing, radius } = useTheme();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const app = useApp();
   const d = useDashboard();
 
@@ -63,6 +63,23 @@ export default function CoachScreen() {
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setInput('');
+
+    // Same gate as the server: answer dangerous requests locally so the user gets
+    // an immediate, consistent reply and no quota is spent.
+    const risk = assessPromptRisk(content, language);
+    if (risk.level === 'block' && risk.message) {
+      const refusal: ChatMessage = {
+        id: `s-${Date.now()}`,
+        role: 'assistant',
+        content: t(risk.message),
+        createdAt: new Date().toISOString(),
+        kind: 'text',
+      };
+      setMessages((prev) => [...prev, refusal]);
+      await app.saveChatHistory([...nextMessages, refusal]);
+      return;
+    }
+
     setBusy(true);
 
     try {
