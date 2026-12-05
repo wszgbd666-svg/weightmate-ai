@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge, Empty } from '@/components/ui';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { grantMembership, revokeMembership } from './actions';
+import { GrantButton, RevokeButton } from './GrantButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,20 +104,9 @@ export default async function UsersPage({
                       </Badge>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <form action={grantMembership}>
-                          <input type="hidden" name="userId" value={row.id} />
-                          <input type="hidden" name="days" value="30" />
-                          <button className="btn" type="submit" title="开通或延长 30 天">
-                            +30 天
-                          </button>
-                        </form>
-                        <form action={revokeMembership}>
-                          <input type="hidden" name="userId" value={row.id} />
-                          <button className="btn" type="submit" title="立即取消会员">
-                            取消
-                          </button>
-                        </form>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <GrantButton userId={row.id} days={30} />
+                        <RevokeButton userId={row.id} />
                       </div>
                     </td>
                   </tr>
