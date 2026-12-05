@@ -68,14 +68,19 @@ class SupabaseAuthService implements AuthService {
   async verifyEmailOtp(email: string, code: string): Promise<string> {
     const client = getSupabase();
     if (!client) throw new Error('supabase_not_configured');
-    const { data, error } = await client.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code,
-      type: 'email',
-    });
-    if (error) throw new Error(error.message);
-    if (!data.user) throw new Error('no_user_returned');
-    return data.user.id;
+
+    // The token type depends on how the account got here: a brand-new user gets a
+    // 'signup' token, an existing one gets 'email'. Trying both is cheaper than
+    // tracking state on the client and works for either path.
+    const address = email.trim().toLowerCase();
+    let lastMessage = 'invalid_otp';
+
+    for (const type of ['email', 'signup'] as const) {
+      const { data, error } = await client.auth.verifyOtp({ email: address, token: code, type });
+      if (!error && data.user) return data.user.id;
+      if (error?.message) lastMessage = error.message;
+    }
+    throw new Error(lastMessage);
   }
 
   async startLocalSession(): Promise<string> {
