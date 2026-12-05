@@ -44,8 +44,10 @@ const PRICES: { match: string; in: number; out: number }[] = [
   { match: 'qwen-turbo', in: 0.042, out: 0.085 },
   { match: 'qwen-plus', in: 0.113, out: 0.282 },
   { match: 'qwen-max', in: 0.338, out: 1.352 },
+  { match: 'qwen3-vl-plus', in: 0.211, out: 0.634 },
   { match: 'qwen-vl-max', in: 0.423, out: 1.268 },
   { match: 'qwen-vl-plus', in: 0.211, out: 0.634 },
+  { match: 'qwen-vl-ocr', in: 0.211, out: 0.634 },
   { match: 'qwen-long', in: 0.07, out: 0.28 },
 ];
 

@@ -50,6 +50,28 @@ function mapError(error: unknown): AIError {
   return new AIError('server', e?.message);
 }
 
+/**
+ * supabase-js collapses every non-2xx into "Edge Function returned a non-2xx
+ * status code". The useful reason is in the response body, so read it when the
+ * context exposes a readable Response.
+ */
+async function mapErrorWithBody(error: unknown): Promise<AIError> {
+  const base = mapError(error);
+  const ctx = (error as { context?: unknown } | null)?.context;
+  if (!ctx || typeof (ctx as Response).json !== 'function') return base;
+
+  try {
+    const body = (await (ctx as Response).json()) as { error?: string; message?: string } | null;
+    const detail = body?.error ?? body?.message;
+    if (detail && typeof detail === 'string') {
+      return new AIError(base.code, detail.slice(0, 200));
+    }
+  } catch {
+    // body already consumed or not JSON — keep the generic message
+  }
+  return base;
+}
+
 export async function askCoach(input: {
   messages: Pick<ChatMessage, 'role' | 'content'>[];
   context: CoachContext;
@@ -60,7 +82,7 @@ export async function askCoach(input: {
   const { data, error } = await client.functions.invoke('ai-chat', {
     body: { messages: input.messages, context: input.context },
   });
-  if (error) throw mapError(error);
+  if (error) throw await mapErrorWithBody(error);
   const payload = data as {
     content?: string;
     model?: string;
@@ -117,7 +139,7 @@ export async function estimateFoodFromPhoto(input: {
   const { data, error } = await client.functions.invoke('food-vision', {
     body: { mode: 'photo', image: input.base64, mimeType: input.mimeType, locale: input.locale },
   });
-  if (error) throw mapError(error);
+  if (error) throw await mapErrorWithBody(error);
   return toEstimate((data as { estimate?: unknown })?.estimate);
 }
 
@@ -130,7 +152,7 @@ export async function estimateFoodFromText(input: {
   const { data, error } = await client.functions.invoke('food-vision', {
     body: { mode: 'text', text: input.text, locale: input.locale },
   });
-  if (error) throw mapError(error);
+  if (error) throw await mapErrorWithBody(error);
   return toEstimate((data as { estimate?: unknown })?.estimate);
 }
 
@@ -138,7 +160,7 @@ export async function generateDailyInsight(context: CoachContext): Promise<{ con
   const client = getSupabase();
   if (!client) throw new AIError('not_configured');
   const { data, error } = await client.functions.invoke('daily-summary', { body: { context } });
-  if (error) throw mapError(error);
+  if (error) throw await mapErrorWithBody(error);
   const payload = data as { content?: string; model?: string } | null;
   if (!payload?.content) throw new AIError('server');
   return { content: payload.content, model: payload.model ?? 'unknown' };

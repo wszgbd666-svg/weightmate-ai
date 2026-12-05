@@ -149,13 +149,14 @@ export default function FoodEntry() {
       applyEstimate(est);
       setNotice(t('record.aiEstimateHint'));
     } catch (e) {
+      // Surface the underlying reason — a silent generic message makes field
+      // failures undiagnosable.
+      const raw = e instanceof Error ? e.message : String(e);
       const code = e instanceof AIError ? e.code : 'unknown';
       setError(
         code === 'not_configured'
           ? t('coach.notConfigured')
-          : code === 'server' && e instanceof AIError && e.message
-            ? `${t('errors.generic')} (${e.message.slice(0, 80)})`
-            : t('errors.generic'),
+          : `${t('errors.generic')} [${code}] ${raw.slice(0, 100)}`,
       );
     } finally {
       setBusy(false);
