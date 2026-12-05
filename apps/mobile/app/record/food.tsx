@@ -1,4 +1,5 @@
 import type { DataSource, MealType } from '@weightmate/shared';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -117,25 +118,45 @@ export default function FoodEntry() {
       return;
     }
     const result = fromCamera
-      ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.5, allowsEditing: false })
-      : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.5, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+      ? await ImagePicker.launchCameraAsync({ quality: 0.7, allowsEditing: false })
+      : await ImagePicker.launchImageLibraryAsync({
+          quality: 0.7,
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        });
     if (result.canceled) return;
     const asset = result.assets[0];
-    if (!asset?.base64) {
+    if (!asset?.uri) {
       setError(t('errors.generic'));
       return;
     }
+
     setBusy(true);
     try {
+      // A phone photo is 2-5 MB and base64 inflates it further, while an Edge
+      // Function request body is capped at 2 MB. Downscale to 1024px first.
+      const shrunk = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        [{ resize: { width: 1024 } }],
+        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!shrunk.base64) throw new Error('image_encode_failed');
+
       const est = await estimateFoodFromPhoto({
-        base64: asset.base64,
-        mimeType: asset.mimeType ?? 'image/jpeg',
+        base64: shrunk.base64,
+        mimeType: 'image/jpeg',
         locale: language,
       });
       applyEstimate(est);
       setNotice(t('record.aiEstimateHint'));
     } catch (e) {
-      setError(e instanceof AIError && e.code === 'not_configured' ? t('coach.notConfigured') : t('errors.generic'));
+      const code = e instanceof AIError ? e.code : 'unknown';
+      setError(
+        code === 'not_configured'
+          ? t('coach.notConfigured')
+          : code === 'server' && e instanceof AIError && e.message
+            ? `${t('errors.generic')} (${e.message.slice(0, 80)})`
+            : t('errors.generic'),
+      );
     } finally {
       setBusy(false);
     }
