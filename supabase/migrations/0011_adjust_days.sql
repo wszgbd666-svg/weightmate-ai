@@ -109,9 +109,9 @@ begin
       when s.period_end <= now() then 0
       else ceil(extract(epoch from (s.period_end - now())) / 86400)::int
     end as days_left,
-    (select count(*) from public.ai_usage a where a.user_id = u.id) as ai_calls
+    (select count(*) from public.ai_usage_logs a where a.user_id = u.id) as ai_calls
   from auth.users u
-  left join public.profiles p on p.id = u.id
+  left join public.user_profiles p on p.id = u.id
   left join public.subscriptions s on s.user_id = u.id and s.entitlement = 'premium'
   where search is null
      or search = ''
