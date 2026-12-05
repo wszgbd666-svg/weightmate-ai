@@ -2,7 +2,7 @@ import { ageFromBirthDate, formatMeasure, type Language, type UnitSystem } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import { ChevronIcon, LockIcon } from '../../src/components/icons';
 import { Banner, Button, Card, Divider, Row, Screen, SectionHeader, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
@@ -14,6 +14,7 @@ import {
   sendTestReminder,
   type ReminderSettings,
 } from '../../src/lib/notifications';
+import { exportCsv } from '../../src/lib/export';
 import { activityKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -70,19 +71,18 @@ export default function ProfileScreen() {
   const unit = app.profile?.unitSystem ?? 'metric';
 
   const exportData = async () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      profile: app.profile,
-      goal: app.goal,
-      weight: app.weight,
-      measurement: app.measurement,
-      food: app.food,
-      exercise: app.exercise,
-      water: app.water,
-      sleep: app.sleep,
-    };
     try {
-      await Share.share({ message: JSON.stringify(payload, null, 2) });
+      await exportCsv(
+        {
+          weight: app.weight,
+          measurement: app.measurement,
+          food: app.food,
+          exercise: app.exercise,
+          water: app.water,
+          sleep: app.sleep,
+        },
+        t('profile.exportData'),
+      );
     } catch {
       Alert.alert(t('errors.generic'));
     }

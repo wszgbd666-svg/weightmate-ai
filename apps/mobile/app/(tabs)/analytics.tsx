@@ -14,10 +14,12 @@ import {
   type MealType,
 } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import * as Sharing from 'expo-sharing';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import { BarChart, LegendDot, LineChart } from '../../src/components/charts';
-import { Banner, Card, EmptyState, ProgressBar, Row, Screen, SectionHeader, Segmented } from '../../src/components/ui';
+import { Banner, Button, Card, EmptyState, ProgressBar, Row, Screen, SectionHeader, Segmented } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { exerciseKey, mealKey, MEAL_ORDER } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
@@ -37,6 +39,22 @@ export default function AnalyticsScreen() {
 
   const [tab, setTab] = useState<Tab>('weight');
   const [period, setPeriod] = useState<Period>('week');
+  const cardRef = useRef<View>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const shareCard = async () => {
+    setSharing(true);
+    try {
+      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('analytics.share') });
+      }
+    } catch {
+      // Sharing is best-effort; a cancelled share sheet is not an error.
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const days = period === 'week' ? 7 : 30;
   const dateList = useMemo(() => {
@@ -56,6 +74,21 @@ export default function AnalyticsScreen() {
 
   const kcalSeries = daily.map((n) => n.kcal);
   const avgIntake = averageOf(kcalSeries.filter((v) => v > 0));
+
+  // 分享卡片用的两个数：最近 7 天体重变化、有记录的天数
+  const weekDelta = useMemo(() => {
+    const recent = d.series.slice(-7);
+    if (recent.length < 2) return null;
+    const first = recent[0]?.value;
+    const last = recent[recent.length - 1]?.value;
+    if (typeof first !== 'number' || typeof last !== 'number') return null;
+    return Math.round((last - first) * 10) / 10;
+  }, [d.series]);
+
+  const weekLoggedDays = useMemo(
+    () => daily.filter((n) => n.kcal > 0).length,
+    [daily],
+  );
 
   const exerciseInPeriod = useMemo(
     () => app.exercise.filter((r) => dateList.includes(toISODate(new Date(r.startedAt)))),
@@ -335,6 +368,42 @@ export default function AnalyticsScreen() {
           ))}
         </Card>
       ) : null}
+
+      <SectionHeader title={t('analytics.share')} />
+      <View
+        ref={cardRef}
+        collapsable={false}
+        style={{
+          backgroundColor: '#0B0F12',
+          borderRadius: radius.lg,
+          padding: spacing.xl,
+          gap: spacing.md,
+        }}
+      >
+        <Text style={{ color: '#3DDC97', fontSize: 12, fontWeight: '700', letterSpacing: 1.4 }}>
+          WEIGHTMATE AI
+        </Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 13 }}>{t('analytics.shareWeek')}</Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 44, fontWeight: '700', letterSpacing: -1.5 }}>
+          {weekDelta === null ? '—' : `${weekDelta > 0 ? '+' : ''}${weekDelta.toFixed(1)} kg`}
+        </Text>
+        <Text style={{ color: '#8A9BA8', fontSize: 12 }}>{t('analytics.shareDelta')}</Text>
+        <View style={{ height: 1, backgroundColor: '#1C252C', marginVertical: spacing.xs }} />
+        <Row>
+          <Text style={{ color: '#8A9BA8', fontSize: 12 }}>{t('analytics.shareDays')}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>{weekLoggedDays}/7</Text>
+        </Row>
+        <Row>
+          <Text style={{ color: '#8A9BA8', fontSize: 12 }}>{t('analytics.shareAvg')}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>
+            {avgIntake && avgIntake > 0 ? `${Math.round(avgIntake)} kcal` : '—'}
+          </Text>
+        </Row>
+        <Text style={{ color: '#5A6B78', fontSize: 10 }}>
+          {dateList[0]} → {dateList[dateList.length - 1]}
+        </Text>
+      </View>
+      <Button label={t('analytics.shareButton')} onPress={() => void shareCard()} loading={sharing} />
 
       <View style={{ height: spacing.xl }} />
     </Screen>
