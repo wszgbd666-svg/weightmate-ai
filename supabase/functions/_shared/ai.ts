@@ -3,6 +3,7 @@
  *
  * Supported via env (no keys ever leave the server):
  *   AI_PROVIDER   = openai | anthropic | gemini
+ *                   (DashScope/百炼 uses 'openai' + the compatible-mode base URL)
  *   AI_API_KEY    = <secret>
  *   AI_BASE_URL   = optional override (gateways, Azure, local vLLM)
  *   AI_MODEL      = text model id
@@ -39,6 +40,13 @@ const PRICES: { match: string; in: number; out: number }[] = [
   { match: 'claude-sonnet', in: 3, out: 15 },
   { match: 'gemini-1.5-flash', in: 0.075, out: 0.3 },
   { match: 'gemini-2', in: 0.1, out: 0.4 },
+  // Alibaba DashScope (百炼) — CNY list prices converted at ~7.1 CNY/USD.
+  { match: 'qwen-turbo', in: 0.042, out: 0.085 },
+  { match: 'qwen-plus', in: 0.113, out: 0.282 },
+  { match: 'qwen-max', in: 0.338, out: 1.352 },
+  { match: 'qwen-vl-max', in: 0.423, out: 1.268 },
+  { match: 'qwen-vl-plus', in: 0.211, out: 0.634 },
+  { match: 'qwen-long', in: 0.07, out: 0.28 },
 ];
 
 /** USD per 1M tokens; unknown models are priced at 0 so cost is never invented. */
