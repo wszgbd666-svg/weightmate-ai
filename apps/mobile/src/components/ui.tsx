@@ -187,6 +187,8 @@ export function TextField({
   autoFocus,
   multiline,
   maxLength,
+  autoCapitalize,
+  autoCorrect,
   style,
 }: {
   label?: string;
@@ -199,6 +201,9 @@ export function TextField({
   autoFocus?: boolean;
   multiline?: boolean;
   maxLength?: number;
+  /** Email fields need 'none' so the keyboard stops capitalising the first letter. */
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { c, radius, spacing } = useTheme();
@@ -227,6 +232,8 @@ export function TextField({
           autoFocus={autoFocus}
           multiline={multiline}
           maxLength={maxLength}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
           style={{
             flex: 1,
             paddingVertical: spacing.md,

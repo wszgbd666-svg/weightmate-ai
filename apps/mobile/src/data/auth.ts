@@ -14,6 +14,12 @@ export interface AuthService {
   /** Real SMS OTP. Only available in Supabase mode. */
   sendOtp(phoneE164: string): Promise<void>;
   verifyOtp(phoneE164: string, code: string): Promise<string>;
+  /**
+   * Email OTP. Works without an SMS provider, which is what Supabase gives you
+   * out of the box — the practical default until a paid SMS channel is wired up.
+   */
+  sendEmailOtp(email: string): Promise<void>;
+  verifyEmailOtp(email: string, code: string): Promise<string>;
   startLocalSession(): Promise<string>;
   signOut(): Promise<void>;
   deleteAccount(): Promise<void>;
@@ -43,6 +49,29 @@ class SupabaseAuthService implements AuthService {
       phone: phoneE164,
       token: code,
       type: 'sms',
+    });
+    if (error) throw new Error(error.message);
+    if (!data.user) throw new Error('no_user_returned');
+    return data.user.id;
+  }
+
+  async sendEmailOtp(email: string): Promise<void> {
+    const client = getSupabase();
+    if (!client) throw new Error('supabase_not_configured');
+    const { error } = await client.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: true },
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  async verifyEmailOtp(email: string, code: string): Promise<string> {
+    const client = getSupabase();
+    if (!client) throw new Error('supabase_not_configured');
+    const { data, error } = await client.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code,
+      type: 'email',
     });
     if (error) throw new Error(error.message);
     if (!data.user) throw new Error('no_user_returned');
@@ -85,6 +114,14 @@ class LocalAuthService implements AuthService {
   }
 
   async verifyOtp(): Promise<string> {
+    throw new Error('otp_unavailable_in_local_mode');
+  }
+
+  async sendEmailOtp(): Promise<void> {
+    throw new Error('otp_unavailable_in_local_mode');
+  }
+
+  async verifyEmailOtp(): Promise<string> {
     throw new Error('otp_unavailable_in_local_mode');
   }
 

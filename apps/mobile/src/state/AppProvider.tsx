@@ -74,6 +74,8 @@ interface AppContextValue extends Snapshot {
   signInLocal: () => Promise<void>;
   sendOtp: (phoneE164: string) => Promise<void>;
   verifyOtp: (phoneE164: string, code: string) => Promise<void>;
+  sendEmailCode: (email: string) => Promise<void>;
+  verifyEmailCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   saveProfile: (patch: ProfilePatch) => Promise<Profile>;
@@ -205,6 +207,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (phoneE164: string, code: string) => {
       await withBusy(async () => {
         const userId = await auth.verifyOtp(phoneE164, code);
+        await attach(userId);
+      });
+    },
+    [auth, attach, withBusy],
+  );
+
+  const sendEmailCode = useCallback(
+    async (email: string) => {
+      await withBusy(() => auth.sendEmailOtp(email));
+    },
+    [auth, withBusy],
+  );
+
+  const verifyEmailCode = useCallback(
+    async (email: string, code: string) => {
+      await withBusy(async () => {
+        const userId = await auth.verifyEmailOtp(email, code);
         await attach(userId);
       });
     },
@@ -433,6 +452,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signInLocal,
       sendOtp,
       verifyOtp,
+      sendEmailCode,
+      verifyEmailCode,
       signOut,
       deleteAccount,
       saveProfile,
@@ -462,6 +483,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signInLocal,
       sendOtp,
       verifyOtp,
+      sendEmailCode,
+      verifyEmailCode,
       signOut,
       deleteAccount,
       saveProfile,

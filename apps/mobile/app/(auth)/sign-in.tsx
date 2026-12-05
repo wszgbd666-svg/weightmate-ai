@@ -8,16 +8,32 @@ import { useApp } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme';
 
 const DIAL_CODES = ['+86', '+1', '+44', '+49', '+81', '+82', '+65', '+61'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Method = 'phone' | 'email';
 
 export default function SignIn() {
   const { c, spacing } = useTheme();
   const { t } = useI18n();
-  const { sendOtp, verifyOtp, signInLocal, error, busy, clearError } = useApp();
+  const {
+    sendOtp,
+    verifyOtp,
+    sendEmailCode,
+    verifyEmailCode,
+    signInLocal,
+    error,
+    busy,
+    clearError,
+  } = useApp();
 
+  // Email first: it works without an SMS provider, which is the default state of
+  // a fresh Supabase project. Phone stays one tap away for when SMS is wired up.
+  const [method, setMethod] = useState<Method>('email');
   const [dialCode, setDialCode] = useState('+86');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [stage, setStage] = useState<'phone' | 'code'>('phone');
+  const [stage, setStage] = useState<'input' | 'code'>('input');
   const [countdown, setCountdown] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -28,37 +44,68 @@ export default function SignIn() {
   }, [countdown]);
 
   const e164 = toE164(dialCode, phone);
+  const trimmedEmail = email.trim().toLowerCase();
+
+  const switchMethod = (next: Method) => {
+    setMethod(next);
+    setStage('input');
+    setCode('');
+    setLocalError(null);
+    clearError();
+  };
 
   const handleSend = async () => {
     clearError();
     setLocalError(null);
-    if (!e164) {
-      setLocalError(t('auth.invalidPhone'));
+
+    if (method === 'phone') {
+      if (!e164) {
+        setLocalError(t('auth.invalidPhone'));
+        return;
+      }
+      try {
+        await sendOtp(e164);
+        setStage('code');
+        setCountdown(60);
+      } catch {
+        // surfaced from the provider
+      }
+      return;
+    }
+
+    if (!EMAIL_RE.test(trimmedEmail)) {
+      setLocalError(t('auth.invalidEmail'));
       return;
     }
     try {
-      await sendOtp(e164);
+      await sendEmailCode(trimmedEmail);
       setStage('code');
       setCountdown(60);
     } catch {
-      // error is surfaced from the provider
+      // surfaced from the provider
     }
   };
 
   const handleVerify = async () => {
     clearError();
     setLocalError(null);
-    if (!e164) return;
     if (code.replace(/\D/g, '').length !== 6) {
       setLocalError(t('auth.invalidCode'));
       return;
     }
     try {
-      await verifyOtp(e164, code.replace(/\D/g, ''));
+      if (method === 'phone') {
+        if (!e164) return;
+        await verifyOtp(e164, code.replace(/\D/g, ''));
+      } else {
+        await verifyEmailCode(trimmedEmail, code.replace(/\D/g, ''));
+      }
     } catch {
       setLocalError(t('auth.invalidCode'));
     }
   };
+
+  const identity = method === 'phone' ? `${dialCode} ${phone}` : trimmedEmail;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -79,36 +126,70 @@ export default function SignIn() {
 
         <Card style={{ gap: spacing.lg }}>
           {isSupabaseConfigured ? (
-            stage === 'phone' ? (
+            stage === 'input' ? (
               <>
-                <View style={{ gap: spacing.sm }}>
-                  <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '500' }}>
-                    {t('auth.phone')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-                    {DIAL_CODES.map((item) => (
-                      <Chip
-                        key={item}
-                        label={item}
-                        active={item === dialCode}
-                        onPress={() => setDialCode(item)}
-                      />
-                    ))}
-                  </View>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  <Chip
+                    label={t('auth.methodEmail')}
+                    active={method === 'email'}
+                    onPress={() => switchMethod('email')}
+                  />
+                  <Chip
+                    label={t('auth.methodPhone')}
+                    active={method === 'phone'}
+                    onPress={() => switchMethod('phone')}
+                  />
                 </View>
-                <TextField
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder={t('auth.phonePlaceholder')}
-                  keyboardType="phone-pad"
-                  error={localError ?? error}
-                />
+
+                {method === 'email' ? (
+                  <>
+                    <TextField
+                      label={t('auth.email')}
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder={t('auth.emailPlaceholder')}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      error={localError ?? error}
+                    />
+                    <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('auth.emailHint')}</Text>
+                  </>
+                ) : (
+                  <>
+                    <View style={{ gap: spacing.sm }}>
+                      <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '500' }}>
+                        {t('auth.phone')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+                        {DIAL_CODES.map((item) => (
+                          <Chip
+                            key={item}
+                            label={item}
+                            active={item === dialCode}
+                            onPress={() => setDialCode(item)}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                    <TextField
+                      value={phone}
+                      onChangeText={setPhone}
+                      placeholder={t('auth.phonePlaceholder')}
+                      keyboardType="phone-pad"
+                      error={localError ?? error}
+                    />
+                  </>
+                )}
+
                 <Button label={t('auth.sendCode')} onPress={handleSend} loading={busy} />
               </>
             ) : (
               <>
                 <Text style={{ color: c.textSecondary, fontSize: 14 }}>
-                  {dialCode} {phone}
+                  {method === 'email'
+                    ? t('auth.emailSent', { email: identity })
+                    : `${dialCode} ${phone}`}
                 </Text>
                 <TextField
                   label={t('auth.code')}
@@ -129,6 +210,9 @@ export default function SignIn() {
                   <Text style={{ color: countdown > 0 ? c.textTertiary : c.accent, fontSize: 14 }}>
                     {countdown > 0 ? t('auth.resendIn', { seconds: countdown }) : t('auth.resend')}
                   </Text>
+                </Pressable>
+                <Pressable onPress={() => setStage('input')} style={{ alignItems: 'center' }}>
+                  <Text style={{ color: c.textTertiary, fontSize: 13 }}>{t('common.back')}</Text>
                 </Pressable>
               </>
             )
