@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { Screen, Banner, Button, Card, Chip, TextField } from '../../src/components/ui';
@@ -15,7 +16,9 @@ type Method = 'phone' | 'email';
 export default function SignIn() {
   const { c, spacing } = useTheme();
   const { t } = useI18n();
+  const router = useRouter();
   const {
+    phase,
     sendOtp,
     verifyOtp,
     sendEmailCode,
@@ -42,6 +45,15 @@ export default function SignIn() {
     const timer = setTimeout(() => setCountdown((v) => v - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown]);
+
+  // Sign-in lives on its own route, so a successful verify only flips provider
+  // state — nothing navigates. Send the user back to `/`, which re-resolves the
+  // phase and forwards to onboarding or the tabs.
+  useEffect(() => {
+    if (phase === 'ready' || phase === 'onboarding') {
+      router.replace('/');
+    }
+  }, [phase, router]);
 
   const e164 = toE164(dialCode, phone);
   const trimmedEmail = email.trim().toLowerCase();
