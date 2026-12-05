@@ -89,16 +89,19 @@ export default function SignIn() {
   const handleVerify = async () => {
     clearError();
     setLocalError(null);
-    if (code.replace(/\D/g, '').length !== 6) {
+    // Supabase's OTP length is configurable (6-10 digits), so validate a range
+    // instead of hard-coding 6 — otherwise a 8-digit project code is rejected.
+    const digits = code.replace(/\D/g, '');
+    if (digits.length < 6 || digits.length > 10) {
       setLocalError(t('auth.invalidCode'));
       return;
     }
     try {
       if (method === 'phone') {
         if (!e164) return;
-        await verifyOtp(e164, code.replace(/\D/g, ''));
+        await verifyOtp(e164, digits);
       } else {
-        await verifyEmailCode(trimmedEmail, code.replace(/\D/g, ''));
+        await verifyEmailCode(trimmedEmail, digits);
       }
     } catch {
       setLocalError(t('auth.invalidCode'));
@@ -197,7 +200,7 @@ export default function SignIn() {
                   onChangeText={setCode}
                   placeholder={t('auth.codePlaceholder')}
                   keyboardType="number-pad"
-                  maxLength={6}
+                  maxLength={10}
                   autoFocus
                   error={localError ?? error}
                 />
