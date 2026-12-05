@@ -282,7 +282,7 @@ export const en: Dict = {
   'analytics.shareAvg': 'Avg intake',
   'analytics.shareButton': 'Create share card',
   'premium.upgradeTitle': 'Upgrade to Pro',
-  'premium.upgradeBody': '¥19 / month, ¥168 / year\n\nAdd WeChat wszgbd and pay; access is granted within 24h. Reopen the app afterwards.',
+  'premium.upgradeBody': '¥19 / month, ¥168 / year\n\nAdd WeChat Z19212715895 and pay; access is granted within 24h. Reopen the app afterwards.',
   'premium.copyWechat': 'Copy WeChat ID',
   'premium.copied': 'WeChat ID copied',
   'premium.refresh': 'Refresh status',

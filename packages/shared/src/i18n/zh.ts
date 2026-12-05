@@ -280,7 +280,7 @@ export const zh = {
   'analytics.shareAvg': '日均热量',
   'analytics.shareButton': '生成分享图',
   'premium.upgradeTitle': '升级 Pro',
-  'premium.upgradeBody': '¥19 / 月，¥168 / 年\n\n添加微信 wszgbd，转账后 24 小时内开通。\n开通后重新打开 App 即可生效。',
+  'premium.upgradeBody': '¥19 / 月，¥168 / 年\n\n添加微信 Z19212715895，转账后 24 小时内开通。\n开通后重新打开 App 即可生效。',
   'premium.copyWechat': '复制微信号',
   'premium.copied': '微信号已复制',
   'premium.refresh': '刷新会员状态',

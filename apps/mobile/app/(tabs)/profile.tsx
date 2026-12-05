@@ -23,7 +23,7 @@ import { useTheme } from '../../src/theme';
 
 const REMINDER_KEY = 'wm.reminders.v1';
 /** Manual billing: the user pays out of band and an admin flips Premium. */
-const WECHAT_ID = 'wszgbd';
+const WECHAT_ID = 'Z19212715895';
 
 export default function ProfileScreen() {
   const { c, spacing, radius } = useTheme();
