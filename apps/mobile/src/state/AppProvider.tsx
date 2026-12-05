@@ -74,6 +74,8 @@ interface AppContextValue extends Snapshot {
   signInLocal: () => Promise<void>;
   sendOtp: (phoneE164: string) => Promise<void>;
   verifyOtp: (phoneE164: string, code: string) => Promise<void>;
+  /** Re-reads billing state — used after support enables Premium by hand. */
+  refreshSubscription: () => Promise<void>;
   sendEmailCode: (email: string) => Promise<void>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -229,6 +231,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [auth, attach, withBusy],
   );
+
+  const refreshSubscription = useCallback(async () => {
+    const repo = repoRef.current;
+    if (!repo) return;
+    try {
+      setSubscription(await repo.loadSubscription());
+    } catch {
+      // Keep the current state rather than downgrading on a transient failure.
+    }
+  }, []);
 
   const signOut = useCallback(async () => {
     await auth.signOut();
@@ -452,6 +464,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signInLocal,
       sendOtp,
       verifyOtp,
+      refreshSubscription,
       sendEmailCode,
       verifyEmailCode,
       signOut,
@@ -483,6 +496,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signInLocal,
       sendOtp,
       verifyOtp,
+      refreshSubscription,
       sendEmailCode,
       verifyEmailCode,
       signOut,

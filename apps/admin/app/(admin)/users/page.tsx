@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Badge, Empty } from '@/components/ui';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { grantMembership, revokeMembership } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,12 +63,13 @@ export default async function UsersPage({
                 <th>记录数</th>
                 <th>AI 调用</th>
                 <th>会员状态</th>
+                <th>手动开通</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <Empty text="没有匹配的用户" />
                   </td>
                 </tr>
@@ -100,6 +102,23 @@ export default async function UsersPage({
                       >
                         {row.subscription_status}
                       </Badge>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <form action={grantMembership}>
+                          <input type="hidden" name="userId" value={row.id} />
+                          <input type="hidden" name="days" value="30" />
+                          <button className="btn" type="submit" title="开通或延长 30 天">
+                            +30 天
+                          </button>
+                        </form>
+                        <form action={revokeMembership}>
+                          <input type="hidden" name="userId" value={row.id} />
+                          <button className="btn" type="submit" title="立即取消会员">
+                            取消
+                          </button>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 ))

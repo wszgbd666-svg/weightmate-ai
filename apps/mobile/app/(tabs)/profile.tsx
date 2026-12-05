@@ -1,5 +1,6 @@
 import { ageFromBirthDate, formatMeasure, type Language, type UnitSystem } from '@weightmate/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, Switch, Text, View } from 'react-native';
@@ -21,6 +22,8 @@ import { useDashboard } from '../../src/state/selectors';
 import { useTheme } from '../../src/theme';
 
 const REMINDER_KEY = 'wm.reminders.v1';
+/** Manual billing: the user pays out of band and an admin flips Premium. */
+const WECHAT_ID = 'wszgbd';
 
 export default function ProfileScreen() {
   const { c, spacing, radius } = useTheme();
@@ -361,15 +364,26 @@ export default function ProfileScreen() {
         </Row>
         <Button
           label={t('sub.upgrade')}
-          onPress={() => notImplemented(t('sub.upgrade'), t('profile.notImplementedPurchases'))}
+          onPress={() =>
+            Alert.alert(t('premium.upgradeTitle'), t('premium.upgradeBody'), [
+              { text: t('common.cancel'), style: 'cancel' },
+              {
+                text: t('premium.copyWechat'),
+                onPress: () => {
+                  void Clipboard.setStringAsync(WECHAT_ID);
+                  Alert.alert(t('premium.copied'), WECHAT_ID);
+                },
+              },
+            ])
+          }
         />
         <Pressable
-          onPress={() => notImplemented(t('sub.restore'), t('profile.notImplementedPurchases'))}
+          onPress={() => void app.refreshSubscription()}
           style={{ alignItems: 'center' }}
         >
-          <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('sub.restore')}</Text>
+          <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('premium.refresh')}</Text>
         </Pressable>
-        <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('sub.notConfigured')}</Text>
+        <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('premium.refreshHint')}</Text>
       </Card>
 
       <SectionHeader title={t('profile.about')} />

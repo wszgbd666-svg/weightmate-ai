@@ -17,6 +17,7 @@
     "@supabase/supabase-js": "^2.47.10",
     "@weightmate/shared": "*",
     "expo": "~52.0.28",
+    "expo-clipboard": "~7.0.1",
     "expo-constants": "~17.0.5",
     "expo-file-system": "~18.0.12",
     "expo-image-manipulator": "~13.0.6",
