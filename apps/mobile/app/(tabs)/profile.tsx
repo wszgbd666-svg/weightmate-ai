@@ -1,15 +1,25 @@
 import { ageFromBirthDate, formatMeasure, type Language, type UnitSystem } from '@weightmate/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, Switch, Text, View } from 'react-native';
 import { ChevronIcon, LockIcon } from '../../src/components/icons';
 import { Banner, Button, Card, Divider, Row, Screen, SectionHeader, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { appVersion, isSupabaseConfigured } from '../../src/lib/env';
+import {
+  DEFAULT_REMINDERS,
+  applyReminders,
+  ensurePermission,
+  sendTestReminder,
+  type ReminderSettings,
+} from '../../src/lib/notifications';
 import { activityKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
 import { useTheme } from '../../src/theme';
+
+const REMINDER_KEY = 'wm.reminders.v1';
 
 export default function ProfileScreen() {
   const { c, spacing, radius } = useTheme();
@@ -20,6 +30,41 @@ export default function ProfileScreen() {
 
   const [name, setName] = useState(app.profile?.displayName ?? '');
   const [nameSaved, setNameSaved] = useState(false);
+  const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(REMINDER_KEY);
+        if (raw) setReminders({ ...DEFAULT_REMINDERS, ...(JSON.parse(raw) as ReminderSettings) });
+      } catch {
+        // Corrupt cache — fall back to defaults.
+      }
+    })();
+  }, []);
+
+  const reminderCopy = {
+    weighTitle: t('profile.weighReminderTitle'),
+    weighBody: t('profile.weighReminderBody'),
+    logTitle: t('profile.logReminderTitle'),
+    logBody: t('profile.logReminderBody'),
+  };
+
+  const toggleReminder = async (key: 'weigh' | 'log', value: boolean) => {
+    setReminderError(null);
+    if (value) {
+      const granted = await ensurePermission();
+      if (!granted) {
+        setReminderError(t('profile.reminderDenied'));
+        return;
+      }
+    }
+    const next = { ...reminders, [key]: value };
+    setReminders(next);
+    await AsyncStorage.setItem(REMINDER_KEY, JSON.stringify(next));
+    await applyReminders(next, reminderCopy);
+  };
 
   const age = ageFromBirthDate(app.profile?.birthDate ?? null);
   const unit = app.profile?.unitSystem ?? 'metric';
@@ -167,6 +212,57 @@ export default function ProfileScreen() {
             { value: 'en', label: 'English' },
           ]}
         />
+      </Card>
+
+      <SectionHeader title={t('profile.notifications')} />
+      <Card>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.weighReminder')}</Text>
+            <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 15 }}>
+              {String(reminders.weighHour).padStart(2, '0')}:00
+            </Text>
+          </View>
+          <Switch
+            value={reminders.weigh}
+            onValueChange={(v) => void toggleReminder('weigh', v)}
+            trackColor={{ true: c.accent, false: c.surfaceMuted }}
+          />
+        </Row>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.logReminder')}</Text>
+            <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 15 }}>
+              {String(reminders.logHour).padStart(2, '0')}:00
+            </Text>
+          </View>
+          <Switch
+            value={reminders.log}
+            onValueChange={(v) => void toggleReminder('log', v)}
+            trackColor={{ true: c.accent, false: c.surfaceMuted }}
+          />
+        </Row>
+        {reminderError ? (
+          <Text style={{ color: c.danger, fontSize: 12 }}>{reminderError}</Text>
+        ) : (
+          <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 15 }}>
+            {t('profile.reminderHint')}
+          </Text>
+        )}
+        <Pressable
+          onPress={() =>
+            void (async () => {
+              const granted = await ensurePermission();
+              if (!granted) {
+                setReminderError(t('profile.reminderDenied'));
+                return;
+              }
+              await sendTestReminder(t('profile.weighReminderTitle'), t('profile.testReminderBody'));
+            })()
+          }
+        >
+          <Text style={{ color: c.accent, fontSize: 13 }}>{t('profile.testReminder')}</Text>
+        </Pressable>
       </Card>
 
       <SectionHeader title={t('profile.privacy')} />
