@@ -56,7 +56,15 @@ jobs:
         working-directory: apps/admin
         env:
           NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
+          # NEXT_PUBLIC_* is inlined at build time, so the values must be present
+          # here — editing .env.local on the server after the fact has no effect.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" ]; then
+            echo "::warning::SUPABASE_URL secret is empty — the bundle will only show the setup page"
+          fi
+          npm run build
 
       # Next.js standalone output: .next/standalone contains a minimal
       # node_modules, so the production host never runs npm install or a build.
