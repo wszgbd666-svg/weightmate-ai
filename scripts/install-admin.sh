@@ -81,7 +81,10 @@ WorkingDirectory=$APP_DIR
 # 1.7G 内存的机器：限制堆大小，避免和其他服务抢内存
 Environment=NODE_ENV=production
 Environment=PORT=$PORT
-Environment=HOSTNAME=127.0.0.1
+# 0.0.0.0, not 127.0.0.1: Next derives absolute redirect URLs from HOSTNAME, so
+# binding to loopback makes /  redirect to http://127.0.0.1:$PORT/login.
+# The port is never exposed publicly (nginx proxies to it, security group closed).
+Environment=HOSTNAME=0.0.0.0
 Environment=NODE_OPTIONS=--max-old-space-size=320
 ExecStart=$(command -v node) $APP_DIR/$ENTRY
 Restart=always
