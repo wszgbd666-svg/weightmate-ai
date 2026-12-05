@@ -13,7 +13,9 @@
       "backgroundColor": "#0B0F12",
       "resizeMode": "contain"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ai.weightmate.app",
@@ -32,11 +34,12 @@
         "backgroundColor": "#0B0F12"
       },
       "permissions": [
-        "CAMERA",
-        "READ_MEDIA_IMAGES",
-        "POST_NOTIFICATIONS",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.health.READ_STEPS",
-        "android.permission.health.READ_SLEEP"
+        "android.permission.health.READ_SLEEP",
+        "android.permission.RECORD_AUDIO"
       ],
       "edgeToEdgeEnabled": true
     },
@@ -60,7 +63,11 @@
     "extra": {
       "router": {
         "origin": false
+      },
+      "eas": {
+        "projectId": "d28455d1-9b18-4e90-9ac3-b1f6cbabc745"
       }
-    }
+    },
+    "owner": "wszgbd"
   }
 }
