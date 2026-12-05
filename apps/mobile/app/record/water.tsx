@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
+import { RecordHistory } from '../../src/components/RecordHistory';
 import { Banner, Card, ProgressBar, Row, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { useApp } from '../../src/state/AppProvider';
@@ -95,6 +96,16 @@ export default function WaterEntry() {
 
       {error ? <Banner tone="danger" body={error} /> : null}
       <View style={{ height: spacing.md }} />
+      <RecordHistory
+        kind="water"
+        items={app.water.slice(0, 8).map((r) => ({
+          id: r.id,
+          title: `${r.volumeMl} ml`,
+          at: r.recordedAt,
+        }))}
+        emptyText={t('empty.water')}
+      />
+
     </FormScreen>
   );
 }

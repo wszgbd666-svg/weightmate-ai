@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
+import { RecordHistory } from '../../src/components/RecordHistory';
 import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
@@ -162,6 +163,16 @@ export default function ExerciseEntry() {
 
       <Banner body={t('record.aiEstimateHint')} />
       {error ? <Banner tone="danger" body={error} /> : null}
+      <RecordHistory
+        kind="exercise"
+        items={app.exercise.slice(0, 8).map((r) => ({
+          id: r.id,
+          title: `${r.type} · ${r.durationMin} min`,
+          at: r.startedAt, note: r.note ?? undefined,
+        }))}
+        emptyText={t('empty.exercise')}
+      />
+
     </FormScreen>
   );
 }

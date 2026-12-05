@@ -318,7 +318,7 @@ export default function ProfileScreen() {
         </Pressable>
         <Divider />
         <Pressable
-          onPress={() => notImplemented(t('profile.devices'), t('profile.notImplementedDevices'))}
+          onPress={() => Alert.alert(t('profile.devices'), t('profile.devicesHint'))}
           style={{ paddingVertical: 8 }}
         >
           <Row>
@@ -398,16 +398,6 @@ export default function ProfileScreen() {
         <Row style={{ paddingVertical: 4 }}>
           <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.appearance')}</Text>
           <Text style={{ color: c.text, fontSize: 13 }}>{t('profile.appearanceSystem')}</Text>
-        </Row>
-        <Row style={{ paddingVertical: 4 }}>
-          <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.notifications')}</Text>
-          <Pressable
-            onPress={() =>
-              notImplemented(t('profile.notifications'), t('profile.notImplementedNotifications'))
-            }
-          >
-            <Text style={{ color: c.textTertiary, fontSize: 12 }}>{t('common.notSet')}</Text>
-          </Pressable>
         </Row>
         <Divider />
         <Button label={t('auth.signOut')} variant="secondary" onPress={() => void app.signOut().then(() => router.replace('/'))} />

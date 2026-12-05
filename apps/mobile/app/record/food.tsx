@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
+import { RecordHistory } from '../../src/components/RecordHistory';
 import { CameraIcon } from '../../src/components/icons';
 import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
@@ -412,6 +413,16 @@ export default function FoodEntry() {
 
       {notice ? <Banner tone="warning" body={notice} /> : null}
       {error ? <Banner tone="danger" body={error} /> : null}
+      <RecordHistory
+        kind="food"
+        items={app.food.slice(0, 8).map((r) => ({
+          id: r.id,
+          title: `${r.name} · ${Math.round(r.kcal)} kcal`,
+          at: r.consumedAt, note: r.note ?? undefined,
+        }))}
+        emptyText={t('empty.food')}
+      />
+
     </FormScreen>
   );
 }

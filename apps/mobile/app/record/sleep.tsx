@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
+import { RecordHistory } from '../../src/components/RecordHistory';
 import { Banner, Card, Row, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { isoDateOffset, isoFromParts, todayIso } from '../../src/lib/datetime';
@@ -93,6 +94,16 @@ export default function SleepEntry() {
 
       {error ? <Banner tone="danger" body={error} /> : null}
       <View style={{ height: spacing.md }} />
+      <RecordHistory
+        kind="sleep"
+        items={app.sleep.slice(0, 8).map((r) => ({
+          id: r.id,
+          title: `${Math.round(r.durationMin / 60 * 10) / 10} h · ${r.quality}/5`,
+          at: r.sleepAt, note: r.note ?? undefined,
+        }))}
+        emptyText={t('empty.sleep')}
+      />
+
     </FormScreen>
   );
 }

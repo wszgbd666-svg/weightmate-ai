@@ -49,12 +49,12 @@ begin
   )
   values (
     p_user_id, 'manual', p_entitlement,
-    case when v_end > now() then 'active' else 'canceled' end,
+    (case when v_end > now() then 'active' else 'canceled' end)::public.subscription_status_t,
     now(), v_end, false, 'promo', now()
   )
   on conflict (user_id, entitlement) do update
     set provider = 'manual',
-        status = case when v_end > now() then 'active' else 'canceled' end,
+        status = (case when v_end > now() then 'active' else 'canceled' end)::public.subscription_status_t,
         period_start = coalesce(public.subscriptions.period_start, now()),
         period_end = v_end,
         will_renew = false,

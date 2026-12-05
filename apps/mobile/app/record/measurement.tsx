@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
+import { RecordHistory } from '../../src/components/RecordHistory';
 import { Banner, Card, Row, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { useApp } from '../../src/state/AppProvider';
@@ -121,6 +122,16 @@ export default function MeasurementEntry() {
         </Text>
       </Card>
       {error ? <Banner tone="danger" body={error} /> : null}
+      <RecordHistory
+        kind="measurement"
+        items={app.measurement.slice(0, 8).map((r) => ({
+          id: r.id,
+          title: `${[r.waistCm ? `腰${r.waistCm}` : null, r.hipCm ? `臀${r.hipCm}` : null, r.chestCm ? `胸${r.chestCm}` : null].filter(Boolean).join(' / ') || '—'}`,
+          at: r.measuredAt,
+        }))}
+        emptyText={t('empty.chart')}
+      />
+
     </FormScreen>
   );
 }

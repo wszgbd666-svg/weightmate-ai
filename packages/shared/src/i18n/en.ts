@@ -288,6 +288,7 @@ export const en: Dict = {
   'premium.refresh': 'Refresh status',
   'premium.refreshHint': 'Paid already? Tap here after support enables it',
   'premium.daysLeft': '{days} days left',
+  'profile.devicesHint': 'Device sync is still in development. You can log manually, or export your data to another tool.',
   'profile.privacy': 'Privacy',
   'profile.cycleTracking': 'Cycle tracking',
   'profile.about': 'About',
