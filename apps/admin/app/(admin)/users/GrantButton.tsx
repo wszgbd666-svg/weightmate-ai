@@ -32,8 +32,14 @@ export function GrantButton({ userId, days }: { userId: string; days: number }) 
 
   return (
     <>
-      <button className="btn" type="button" onClick={onClick} disabled={pending} title={`开通或延长 ${days} 天`}>
-        {pending ? '处理中…' : `+${days} 天`}
+      <button
+        className="btn"
+        type="button"
+        onClick={onClick}
+        disabled={pending}
+        title={days > 0 ? `开通或延长 ${days} 天` : `减少 ${Math.abs(days)} 天`}
+      >
+        {pending ? '处理中…' : `${days > 0 ? '+' : ''}${days} 天`}
       </button>
       {error ? <span style={{ color: 'crimson', fontSize: 11 }}>{error}</span> : null}
     </>

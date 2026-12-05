@@ -73,6 +73,13 @@ export default function ProfileScreen() {
   const age = ageFromBirthDate(app.profile?.birthDate ?? null);
   const unit = app.profile?.unitSystem ?? 'metric';
 
+  const daysLeft = app.subscription.periodEnd
+    ? Math.max(
+        0,
+        Math.ceil((new Date(app.subscription.periodEnd).getTime() - Date.now()) / 86_400_000),
+      )
+    : 0;
+
   const exportData = async () => {
     try {
       await exportCsv(
@@ -337,9 +344,9 @@ export default function ProfileScreen() {
               {app.subscription.status === 'none'
                 ? t('sub.trial')
                 : app.subscription.periodEnd
-                  ? `${app.subscription.status} · ${new Date(app.subscription.periodEnd).toLocaleDateString(
-                      app.language === 'zh' ? 'zh-CN' : 'en-US',
-                    )}`
+                  ? `${t('premium.daysLeft', { days: daysLeft })} · ${new Date(
+                      app.subscription.periodEnd,
+                    ).toLocaleDateString(app.language === 'zh' ? 'zh-CN' : 'en-US')}`
                   : app.subscription.status}
             </Text>
           </View>

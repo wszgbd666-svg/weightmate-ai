@@ -285,6 +285,7 @@ export const zh = {
   'premium.copied': '微信号已复制',
   'premium.refresh': '刷新会员状态',
   'premium.refreshHint': '付款后请联系客服开通，开通后点这里刷新',
+  'premium.daysLeft': '还剩 {days} 天',
   'profile.privacy': '隐私设置',
   'profile.cycleTracking': '生理周期记录',
   'profile.about': '关于',

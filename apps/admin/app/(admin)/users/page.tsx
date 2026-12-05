@@ -13,6 +13,7 @@ interface AdminUserRow {
   weight_records: number;
   subscription_status: string;
   period_end: string | null;
+  days_left: number;
   ai_calls: number;
 }
 
@@ -102,10 +103,16 @@ export default async function UsersPage({
                       >
                         {row.subscription_status}
                       </Badge>
+                      {row.days_left > 0 ? (
+                        <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>
+                          还剩 {row.days_left} 天
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <GrantButton userId={row.id} days={30} />
+                        <GrantButton userId={row.id} days={-30} />
                         <RevokeButton userId={row.id} />
                       </div>
                     </td>
