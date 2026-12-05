@@ -287,6 +287,8 @@ export const zh = {
   'premium.refreshHint': '付款后请联系客服开通，开通后点这里刷新',
   'premium.daysLeft': '还剩 {days} 天',
   'profile.devicesHint': '健康设备同步还在开发中。目前可以手动记录，或从"导出我的数据"把记录导到其他工具。',
+  'analytics.exportCsv': '导出 CSV',
+  'analytics.emptyWeek': '这段时间还没有记录，先去记几条数据吧',
   'profile.privacy': '隐私设置',
   'profile.cycleTracking': '生理周期记录',
   'profile.about': '关于',

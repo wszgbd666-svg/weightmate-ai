@@ -13,13 +13,13 @@ import {
   type ExerciseType,
   type MealType,
 } from '@weightmate/shared';
-import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { BarChart, LegendDot, LineChart } from '../../src/components/charts';
-import { Banner, Button, Card, EmptyState, ProgressBar, Row, Screen, SectionHeader, Segmented } from '../../src/components/ui';
+import { exportCsv } from '../../src/lib/export';
+import { Button, Card, EmptyState, ProgressBar, Row, Screen, SectionHeader, Segmented } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
 import { exerciseKey, mealKey, MEAL_ORDER } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
@@ -32,7 +32,6 @@ type Period = 'week' | 'month';
 export default function AnalyticsScreen() {
   const { c, spacing, radius } = useTheme();
   const { t, language } = useI18n();
-  const router = useRouter();
   const app = useApp();
   const d = useDashboard();
   const unit = app.profile?.unitSystem ?? 'metric';
@@ -144,15 +143,24 @@ export default function AnalyticsScreen() {
     ),
   );
 
-  const exportReport = () => {
-    if (!app.isPremium && app.mode === 'supabase') {
-      Alert.alert(t('premium.locked'), t('premium.pdfLocked'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('premium.learnMore'), onPress: () => router.push('/(tabs)/profile') },
-      ]);
-      return;
+  // Export is a basic right, not a paywall: locking a feature that does not
+  // exist yet just trains users to distrust the upgrade prompt.
+  const exportReport = async () => {
+    try {
+      await exportCsv(
+        {
+          weight: app.weight,
+          measurement: app.measurement,
+          food: app.food,
+          exercise: app.exercise,
+          water: app.water,
+          sleep: app.sleep,
+        },
+        t('analytics.exportCsv'),
+      );
+    } catch {
+      Alert.alert(t('errors.generic'));
     }
-    Alert.alert(t('analytics.exportPdf'), t('profile.notImplementedPdf'));
   };
 
   return (
@@ -338,6 +346,11 @@ export default function AnalyticsScreen() {
             <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>{row.value}</Text>
           </Row>
         ))}
+        {periodDelta === null && !avgIntake && exerciseInPeriod.length === 0 ? (
+          <Text style={{ color: c.textTertiary, fontSize: 12, marginTop: spacing.xs }}>
+            {t('analytics.emptyWeek')}
+          </Text>
+        ) : null}
 
         <Pressable
           onPress={exportReport}
@@ -349,10 +362,9 @@ export default function AnalyticsScreen() {
           }}
         >
           <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>
-            {t('analytics.exportPdf')} · {t('analytics.premiumOnly')}
+            {t('analytics.exportCsv')}
           </Text>
         </Pressable>
-        <Banner body={t('sub.notConfigured')} />
       </Card>
 
       {mealTotals.size > 0 ? (
