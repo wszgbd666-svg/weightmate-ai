@@ -100,10 +100,6 @@ export default function ProfileScreen() {
 
   // Bug 9: every unimplemented entry explains its own reason instead of all of
   // them claiming "subscription not configured".
-  const notImplemented = (title: string, message: string) => {
-    Alert.alert(title, message);
-  };
-
   return (
     <Screen>
       <View style={{ paddingTop: spacing.md, gap: spacing.xs }}>
@@ -393,11 +389,40 @@ export default function ProfileScreen() {
         <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('premium.refreshHint')}</Text>
       </Card>
 
+      <SectionHeader title={t('profile.help')} />
+      <Card>
+        <Pressable onPress={() => router.push('/help')}>
+          <Row style={{ paddingVertical: 10 }}>
+            <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.help')}</Text>
+            <ChevronIcon color={c.textTertiary} />
+          </Row>
+        </Pressable>
+      </Card>
+
       <SectionHeader title={t('profile.about')} />
       <Card>
         <Row style={{ paddingVertical: 4 }}>
           <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.appearance')}</Text>
           <Text style={{ color: c.text, fontSize: 13 }}>{t('profile.appearanceSystem')}</Text>
+        </Row>
+        <Divider />
+        <Pressable onPress={() => router.push('/legal')}>
+          <Row style={{ paddingVertical: 10 }}>
+            <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.privacyPolicy')}</Text>
+            <ChevronIcon color={c.textTertiary} />
+          </Row>
+        </Pressable>
+        <Divider />
+        <Pressable onPress={() => router.push('/legal')}>
+          <Row style={{ paddingVertical: 10 }}>
+            <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.terms')}</Text>
+            <ChevronIcon color={c.textTertiary} />
+          </Row>
+        </Pressable>
+        <Divider />
+        <Row style={{ paddingVertical: 10 }}>
+          <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('profile.version')}</Text>
+          <Text style={{ color: c.textTertiary, fontSize: 13 }}>{appVersion}</Text>
         </Row>
         <Divider />
         <Button label={t('auth.signOut')} variant="secondary" onPress={() => void app.signOut().then(() => router.replace('/'))} />
