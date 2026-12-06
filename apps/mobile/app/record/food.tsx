@@ -9,7 +9,8 @@ import { RecordHistory } from '../../src/components/RecordHistory';
 import { CameraIcon } from '../../src/components/icons';
 import { Banner, Card, Chip, Row, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
-import { AIError, estimateFoodFromPhoto, estimateFoodFromText } from '../../src/lib/ai';
+import { estimateFoodFromPhoto, estimateFoodFromText } from '../../src/lib/ai';
+import { aiErrorMessage } from '../../src/lib/errorMessage';
 import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
 import {
   createUserFood,
@@ -103,7 +104,7 @@ export default function FoodEntry() {
       applyEstimate(est);
       setNotice(t('record.aiEstimateHint'));
     } catch (e) {
-      setError(e instanceof AIError && e.code === 'not_configured' ? t('coach.notConfigured') : t('errors.generic'));
+      setError(aiErrorMessage(t, e));
     } finally {
       setBusy(false);
     }
@@ -152,13 +153,7 @@ export default function FoodEntry() {
     } catch (e) {
       // Surface the underlying reason — a silent generic message makes field
       // failures undiagnosable.
-      const raw = e instanceof Error ? e.message : String(e);
-      const code = e instanceof AIError ? e.code : 'unknown';
-      setError(
-        code === 'not_configured'
-          ? t('coach.notConfigured')
-          : `${t('errors.generic')} [${code}] ${raw.slice(0, 100)}`,
-      );
+      setError(aiErrorMessage(t, e));
     } finally {
       setBusy(false);
     }

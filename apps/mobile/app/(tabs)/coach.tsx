@@ -13,7 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, EmptyState, Row } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
-import { AIError, askCoach } from '../../src/lib/ai';
+import { askCoach } from '../../src/lib/ai';
+import { aiErrorMessage } from '../../src/lib/errorMessage';
 import { buildCoachContext } from '../../src/lib/coachContext';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -111,13 +112,7 @@ export default function CoachScreen() {
       // Persist the turn so the next launch can restore it.
       await app.saveChatHistory([...nextMessages, answer]);
     } catch (e) {
-      const message =
-        e instanceof AIError && e.code === 'not_configured'
-          ? t('coach.notConfigured')
-          : e instanceof AIError && e.code === 'quota'
-            ? t('coach.limitReached')
-            : t('errors.generic');
-      setError(message);
+      setError(aiErrorMessage(t, e));
     } finally {
       setBusy(false);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
