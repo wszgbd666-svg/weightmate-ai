@@ -1,14 +1,29 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppSplash } from '../src/components/AppSplash';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
-import { AppProvider } from '../src/state/AppProvider';
+import { AppProvider, useApp } from '../src/state/AppProvider';
 import { useTheme } from '../src/theme';
+
+// Keep the native splash up until the session resolves, so the user never sees a
+// black frame or a flash of the wrong screen before routing decides.
+void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { c, mode } = useTheme();
+  const { phase } = useApp();
+  const [showBrandSplash, setShowBrandSplash] = useState(true);
+
+  useEffect(() => {
+    if (phase === 'loading') return;
+    // Session resolved: hand over from the native splash to the animated one.
+    void SplashScreen.hideAsync();
+  }, [phase]);
+
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -31,6 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="record/measurement" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
       </Stack>
+      {showBrandSplash ? <AppSplash onDone={() => setShowBrandSplash(false)} /> : null}
     </View>
   );
 }

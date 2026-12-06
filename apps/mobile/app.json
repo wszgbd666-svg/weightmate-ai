@@ -9,9 +9,10 @@
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/icon.png",
       "backgroundColor": "#0B0F12",
-      "resizeMode": "contain"
+      "resizeMode": "contain",
+      "imageWidth": 160
     },
     "assetBundlePatterns": [
       "**/*"
