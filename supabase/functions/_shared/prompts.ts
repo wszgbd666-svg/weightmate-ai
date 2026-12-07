@@ -4,6 +4,8 @@
  * The guard rails here are the product's safety contract: no diagnosis, no crash
  * diets, no moralising, and an explicit instruction to admit missing data.
  */
+import { COACH_KNOWLEDGE } from './knowledge.ts';
+
 export function coachSystemPrompt(locale: string): string {
   const language = locale === 'en' ? 'English' : 'Simplified Chinese';
   return [
@@ -32,6 +34,8 @@ export function coachSystemPrompt(locale: string): string {
     'records. Every record array will be empty. Do NOT guess or reconstruct their numbers.',
     'Say plainly that you cannot see their data because sharing is off, tell them where to',
     'turn it back on (Profile → Privacy), and answer only in general terms.',
+    '',
+    COACH_KNOWLEDGE,
   ].join('\n');
 }
 
