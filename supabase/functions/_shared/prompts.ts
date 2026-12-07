@@ -4,9 +4,9 @@
  * The guard rails here are the product's safety contract: no diagnosis, no crash
  * diets, no moralising, and an explicit instruction to admit missing data.
  */
-import { COACH_KNOWLEDGE } from './knowledge.ts';
+import { buildKnowledge } from './knowledge.ts';
 
-export function coachSystemPrompt(locale: string): string {
+export function coachSystemPrompt(locale: string, userText = ''): string {
   const language = locale === 'en' ? 'English' : 'Simplified Chinese';
   return [
     'You are WeightMate AI, a careful and encouraging personal health coach.',
@@ -35,7 +35,7 @@ export function coachSystemPrompt(locale: string): string {
     'Say plainly that you cannot see their data because sharing is off, tell them where to',
     'turn it back on (Profile → Privacy), and answer only in general terms.',
     '',
-    COACH_KNOWLEDGE,
+    buildKnowledge(userText),
   ].join('\n');
 }
 
@@ -56,6 +56,17 @@ export function foodVisionPrompt(locale: string): string {
     'confidence is 0..1 and must reflect real uncertainty about portion size and recipe.',
     'If you cannot identify any food, return confidence 0 and an empty name.',
     'Do not invent precision: round kcal to the nearest 5.',
+    '',
+    'Cooking method matters more than the ingredient list for Chinese dishes:',
+    '- A home stir-fry typically uses 15-30 g oil (135-270 kcal) beyond the ingredients.',
+    '  Stir-fried greens are often 40% oil by calorie, not a low-calorie side.',
+    '- Braised (红烧), sweet-and-sour (糖醋), dry pot (干锅) and deep-fried carry both',
+    '  added sugar and oil; assume +25% kcal over a plain version of the same dish.',
+    '- Steamed (清蒸), blanched (白灼) and soup dishes are the low-oil cases.',
+    '- Reference portions: one restaurant rice bowl ~200-250 g cooked (~260-325 kcal);',
+    '  a standard plate of stir-fry ~250-350 g total.',
+    '- If the photo shows visible oil pooling, sheen, or a sauce layer, raise the oil',
+    '  estimate rather than the meat estimate — oil is the usual miss.',
   ].join('\n');
 }
 

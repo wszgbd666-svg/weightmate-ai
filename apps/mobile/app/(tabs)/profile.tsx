@@ -53,9 +53,11 @@ export default function ProfileScreen() {
     weighBody: t('profile.weighReminderBody'),
     logTitle: t('profile.logReminderTitle'),
     logBody: t('profile.logReminderBody'),
+    nightlyTitle: t('profile.nightlyReminderTitle'),
+    nightlyBody: t('profile.nightlyReminderBody'),
   };
 
-  const toggleReminder = async (key: 'weigh' | 'log', value: boolean) => {
+  const toggleReminder = async (key: 'weigh' | 'log' | 'nightly', value: boolean) => {
     setReminderError(null);
     if (value) {
       const granted = await ensurePermission();
@@ -245,6 +247,17 @@ export default function ProfileScreen() {
           <Switch
             value={reminders.log}
             onValueChange={(v) => void toggleReminder('log', v)}
+            trackColor={{ true: c.accent, false: c.surfaceMuted }}
+          />
+        </Row>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontSize: 14 }}>{t('profile.nightlyReminder')}</Text>
+            <Text style={{ color: c.textTertiary, fontSize: 11, lineHeight: 15 }}>21:00</Text>
+          </View>
+          <Switch
+            value={reminders.nightly}
+            onValueChange={(v) => void toggleReminder('nightly', v)}
             trackColor={{ true: c.accent, false: c.surfaceMuted }}
           />
         </Row>

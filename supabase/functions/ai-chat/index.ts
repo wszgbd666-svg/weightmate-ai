@@ -42,8 +42,12 @@ Deno.serve(async (req) => {
       return error('quota_exceeded', 429, { used: quota.used, limit: quota.limit });
     }
 
+    const latestUserText = [...messages]
+      .reverse()
+      .find((m: { role: string }) => m.role === 'user')?.content;
+
     const payload: ModelMessage[] = [
-      { role: 'system', content: coachSystemPrompt(context?.locale ?? 'zh') },
+      { role: 'system', content: coachSystemPrompt(context?.locale ?? 'zh', String(latestUserText ?? '')) },
       { role: 'system', content: contextMessage(context) },
       ...messages.slice(-10).map((m: { role: string; content: string }) => ({
         role: (m.role === 'assistant' ? 'assistant' : 'user') as 'assistant' | 'user',

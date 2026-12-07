@@ -14,6 +14,8 @@ export interface ReminderSettings {
   weighHour: number;
   log: boolean;
   logHour: number;
+  /** 21:00 nudge to read the AI summary the home screen already generated. */
+  nightly: boolean;
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
@@ -21,7 +23,11 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   weighHour: 8,
   log: false,
   logHour: 20,
+  nightly: false,
 };
+
+const NIGHTLY_REMINDER_ID = 'nightly-summary';
+const NIGHTLY_HOUR = 21;
 
 /** Foreground presentation: show it even when the app is open. */
 export function configureNotificationHandler(): void {
@@ -88,10 +94,18 @@ async function scheduleDaily(
  */
 export async function applyReminders(
   settings: ReminderSettings,
-  copy: { weighTitle: string; weighBody: string; logTitle: string; logBody: string },
+  copy: {
+    weighTitle: string;
+    weighBody: string;
+    logTitle: string;
+    logBody: string;
+    nightlyTitle: string;
+    nightlyBody: string;
+  },
 ): Promise<void> {
   await cancelById(WEIGH_REMINDER_ID);
   await cancelById(LOG_REMINDER_ID);
+  await cancelById(NIGHTLY_REMINDER_ID);
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('reminders', {
@@ -105,6 +119,14 @@ export async function applyReminders(
   }
   if (settings.log) {
     await scheduleDaily(LOG_REMINDER_ID, settings.logHour, copy.logTitle, copy.logBody);
+  }
+  if (settings.nightly) {
+    await scheduleDaily(
+      NIGHTLY_REMINDER_ID,
+      NIGHTLY_HOUR,
+      copy.nightlyTitle,
+      copy.nightlyBody,
+    );
   }
 }
 
