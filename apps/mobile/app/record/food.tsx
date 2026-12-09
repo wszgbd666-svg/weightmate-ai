@@ -2,7 +2,7 @@ import type { DataSource, MealType } from '@weightmate/shared';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
 import { RecordHistory } from '../../src/components/RecordHistory';
@@ -174,6 +174,33 @@ export default function FoodEntry() {
     }
   };
 
+  // People eat the same things repeatedly. Offering the last few meals as one-tap
+  // fills removes the main source of logging friction.
+  const history = app.food;
+  const frequentFoods = useMemo(() => {
+    const byName = new Map<string, { count: number; record: (typeof history)[number] }>();
+    for (const r of history) {
+      const prev = byName.get(r.name);
+      byName.set(r.name, { count: (prev?.count ?? 0) + 1, record: prev?.record ?? r });
+    }
+    return [...byName.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6)
+      .map((v) => v.record);
+  }, [history]);
+
+  const pickFrequent = (record: (typeof app.food)[number]) => {
+    setName(record.name);
+    setGrams(String(Math.round(record.quantityG)));
+    setKcal(String(Math.round(record.kcal)));
+    setProtein(String(record.proteinG));
+    setCarbs(String(record.carbsG));
+    setFat(String(record.fatG));
+    setFiber(String(record.fiberG));
+    setSource('manual');
+    setConfidence(null);
+  };
+
   const pickResult = (item: FoodSearchResult) => {
     const g = toNum(grams) || 100;
     const scaled = scalePer100g(item, g);
@@ -261,6 +288,32 @@ export default function FoodEntry() {
           { value: 'photo', label: t('record.photoRecognize') },
         ]}
       />
+
+      {mode === 'manual' && frequentFoods.length > 0 ? (
+        <Card>
+          <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>
+            {t('record.frequent')}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {frequentFoods.map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={() => pickFrequent(r)}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm,
+                  borderRadius: 999,
+                  backgroundColor: c.surfaceMuted,
+                }}
+              >
+                <Text style={{ color: c.text, fontSize: 12 }}>
+                  {r.name} · {Math.round(r.kcal)} kcal
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+      ) : null}
 
       {mode === 'ai_text' ? (
         <Card>

@@ -1,4 +1,4 @@
-import { daysBetween, parseISODate, toISODate } from './dates';
+import { addDays, daysBetween, parseISODate, toISODate } from './dates';
 import type { ISODate } from './types';
 import { round } from './units';
 
@@ -136,4 +136,50 @@ export function classifyChange(weeklyRate: number | null, goalType: 'lose' | 'ma
   if (towardGoal <= 0.05) return 'stalled';
   if (towardGoal > (goalType === 'lose' ? 1.0 : 0.6)) return 'too_fast';
   return 'on_track';
+}
+
+/**
+ * Consecutive days with at least one record, walking backwards from `today`.
+ * A streak is the cheapest retention signal there is: it makes "don't break the
+ * chain" concrete, and it costs nothing to compute.
+ */
+export function currentStreak(dates: ISODate[], today: ISODate): number {
+  const seen = new Set(dates);
+  let streak = 0;
+  let cursor = parseISODate(today);
+
+  while (seen.has(toISODate(cursor)) && streak < 3650) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
+}
+
+/**
+ * Extrapolates the recent slope to the target weight.
+ * Returns null when the trend is flat, moving away from the target, or too sparse
+ * to mean anything — an honest null beats a confident wrong date.
+ */
+export function projectGoalDate(
+  points: TrendPoint[],
+  targetKg: number,
+  today: ISODate,
+): ISODate | null {
+  const recent = points.filter((p) => daysBetween(parseISODate(p.date), parseISODate(today)) <= 21);
+  if (recent.length < 4) return null;
+
+  const slope = trendSlope(recent);
+  if (slope === null || Math.abs(slope) < 0.005) return null;
+
+  const last = recent[recent.length - 1];
+  if (!last) return null;
+  const remaining = targetKg - last.value;
+  if (remaining === 0) return today;
+  // Moving the wrong way: no honest date to give.
+  if (Math.sign(remaining) !== Math.sign(slope)) return null;
+
+  const daysNeeded = Math.ceil(remaining / slope);
+  if (daysNeeded <= 0 || daysNeeded > 1460) return null;
+
+  return toISODate(addDays(parseISODate(today), daysNeeded));
 }

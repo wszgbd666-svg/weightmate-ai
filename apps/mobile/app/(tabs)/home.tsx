@@ -25,6 +25,7 @@ import {
   Segmented,
   StatTile,
 } from '../../src/components/ui';
+import { currentStreak, projectGoalDate, toISODate } from '@weightmate/shared';
 import { useI18n } from '../../src/i18n';
 import { AIError, generateDailyInsight } from '../../src/lib/ai';
 import { buildCoachContext } from '../../src/lib/coachContext';
@@ -68,6 +69,28 @@ export default function HomeScreen() {
       alive = false;
     };
   }, [d.today, loadDailyInsight]);
+
+  // Streak counts any record type: a water-only day still keeps the chain alive.
+  const streak = useMemo(
+    () =>
+      currentStreak(
+        [
+          ...app.weight.map((r) => toISODate(new Date(r.measuredAt))),
+          ...app.food.map((r) => toISODate(new Date(r.consumedAt))),
+          ...app.exercise.map((r) => toISODate(new Date(r.startedAt))),
+        ],
+        d.today,
+      ),
+    [app.weight, app.food, app.exercise, d.today],
+  );
+
+  const goalEta = useMemo(
+    () =>
+      app.goal?.targetWeightKg
+        ? projectGoalDate(d.series, app.goal.targetWeightKg, d.today)
+        : null,
+    [app.goal, d.series, d.today],
+  );
 
   // Keep tonight's notification in step with today's records: every meal, glass of
   // water or walk changes what the 21:00 message should say.
@@ -229,6 +252,27 @@ export default function HomeScreen() {
       {syncNote ? <Banner tone="info" body={syncNote} /> : null}
 
       {/* Body overview */}
+      {streak > 0 ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: spacing.md,
+            paddingHorizontal: spacing.md,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: c.accentSoft,
+            alignSelf: 'flex-start',
+          }}
+        >
+          <Text style={{ color: c.accent, fontSize: 12, fontWeight: '700' }}>
+            {t('home.streak', { days: streak })}
+          </Text>
+          <Text style={{ color: c.accent, fontSize: 11 }}>{t('home.streakHint')}</Text>
+        </View>
+      ) : null}
+
       <Card>
         <Row>
           <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>
@@ -317,6 +361,16 @@ export default function HomeScreen() {
               </Text>
             </Row>
             <ProgressBar value={(d.progress.percent ?? 0) / 100} height={10} />
+            <Text style={{ color: c.textTertiary, fontSize: 11, marginTop: spacing.xs }}>
+              {goalEta
+                ? t('home.goalEta', {
+                    date: new Date(`${goalEta}T00:00:00Z`).toLocaleDateString(
+                      language === 'zh' ? 'zh-CN' : 'en-US',
+                      { month: 'long', day: 'numeric' },
+                    ),
+                  })
+                : t('home.goalEtaNone')}
+            </Text>
             <Row>
               <View>
                 <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('home.startWeight')}</Text>
