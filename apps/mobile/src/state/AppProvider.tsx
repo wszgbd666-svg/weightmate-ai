@@ -25,6 +25,7 @@ import React, {
   useState,
 } from 'react';
 import { createRepository } from '../data';
+import { registerPushToken } from '../lib/push';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
 import {
   DEFAULT_PREFERENCES,
@@ -138,6 +139,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     repoRef.current = repo;
     queueRef.current = new OfflineQueue(AsyncStorage, userId);
     setPendingCount(await queueRef.current.size());
+    // Register this device for the nightly push. Failures are silent: push is a
+    // bonus channel, never a blocker for using the app.
+    void registerPushToken(userId).catch(() => {});
+
     try {
       setSubscription(await repo.loadSubscription());
     } catch {

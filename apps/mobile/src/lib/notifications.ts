@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -140,4 +141,62 @@ export async function sendTestReminder(title: string, body: string): Promise<voi
       channelId: 'reminders',
     },
   });
+}
+
+/* ---------------------------------------------------------------------------
+ * Nightly summary
+ *
+ * The body is rebuilt from today's records whenever the app has fresh data, so
+ * the 21:00 notification reflects the real day instead of a generic nudge. This
+ * needs no server and no push credentials — only the local scheduler.
+ */
+
+export interface NightlySummary {
+  kcal: number;
+  proteinG: number;
+  meals: number;
+  waterMl: number;
+  exerciseMin: number;
+  targetKcal: number | null;
+  targetProtein: number | null;
+}
+
+export const REMINDER_STORAGE_KEY = 'wm.reminders.v1';
+
+/** Deterministic copy so the notification is useful without an AI round trip. */
+export function buildNightlyBody(s: NightlySummary): string {
+  if (s.meals === 0) return '今天还没记饮食，花 30 秒补一条就能看到趋势';
+  if (s.targetKcal && s.kcal > s.targetKcal * 1.12) {
+    return `今天 ${s.kcal} kcal，超目标 ${Math.round(s.kcal - s.targetKcal)}。明天正常吃就好，别补偿性少吃`;
+  }
+  if (s.targetProtein && s.proteinG < s.targetProtein * 0.75) {
+    return `蛋白还差 ${Math.round(s.targetProtein - s.proteinG)}g，睡前补一杯牛奶或一个鸡蛋`;
+  }
+  if (s.waterMl > 0 && s.waterMl < 1200) {
+    return `今天只喝了 ${Math.round(s.waterMl)}ml 水，睡前再补两杯`;
+  }
+  if (s.exerciseMin === 0) return '今天还没动，饭后散步 15 分钟也算';
+  return `今天 ${s.kcal} kcal、蛋白 ${Math.round(s.proteinG)}g，节奏不错`;
+}
+
+/**
+ * Re-schedules tonight's notification with a body built from current data.
+ * Called whenever the dashboard data changes; cheap enough to run often.
+ */
+export async function refreshNightlyReminder(
+  summary: NightlySummary,
+  title: string,
+): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(REMINDER_STORAGE_KEY);
+    const settings: ReminderSettings = raw
+      ? { ...DEFAULT_REMINDERS, ...(JSON.parse(raw) as Partial<ReminderSettings>) }
+      : DEFAULT_REMINDERS;
+    if (!settings.nightly) return;
+
+    await cancelById(NIGHTLY_REMINDER_ID);
+    await scheduleDaily(NIGHTLY_REMINDER_ID, NIGHTLY_HOUR, title, buildNightlyBody(summary));
+  } catch {
+    // A scheduling failure must never surface to the user.
+  }
 }

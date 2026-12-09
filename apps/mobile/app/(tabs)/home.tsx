@@ -28,6 +28,7 @@ import {
 import { useI18n } from '../../src/i18n';
 import { AIError, generateDailyInsight } from '../../src/lib/ai';
 import { buildCoachContext } from '../../src/lib/coachContext';
+import { refreshNightlyReminder } from '../../src/lib/notifications';
 import { safetyKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -67,6 +68,32 @@ export default function HomeScreen() {
       alive = false;
     };
   }, [d.today, loadDailyInsight]);
+
+  // Keep tonight's notification in step with today's records: every meal, glass of
+  // water or walk changes what the 21:00 message should say.
+  useEffect(() => {
+    void refreshNightlyReminder(
+      {
+        kcal: d.nutrition.kcal,
+        proteinG: d.nutrition.proteinG,
+        meals: d.nutrition.entryCount,
+        waterMl: d.activity.waterMl,
+        exerciseMin: d.activity.exerciseMin,
+        targetKcal: d.calorieTargetKcal,
+        targetProtein: d.macros?.proteinG ?? null,
+      },
+      t('profile.nightlyReminderTitle'),
+    );
+  }, [
+    d.nutrition.kcal,
+    d.nutrition.proteinG,
+    d.nutrition.entryCount,
+    d.activity.waterMl,
+    d.activity.exerciseMin,
+    d.calorieTargetKcal,
+    d.macros,
+    t,
+  ]);
 
   const avgByDate = useMemo(() => {
     const map = new Map<string, number | null>();
