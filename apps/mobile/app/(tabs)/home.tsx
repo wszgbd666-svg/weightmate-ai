@@ -71,18 +71,25 @@ export default function HomeScreen() {
   }, [d.today, loadDailyInsight]);
 
   // Streak counts any record type: a water-only day still keeps the chain alive.
-  const streak = useMemo(
+  // When today is still empty we show yesterday's streak as "not logged yet"
+  // rather than hiding the badge — an unbroken run is the whole point.
+  const recordDates = useMemo(
     () =>
-      currentStreak(
-        [
-          ...app.weight.map((r) => toISODate(new Date(r.measuredAt))),
-          ...app.food.map((r) => toISODate(new Date(r.consumedAt))),
-          ...app.exercise.map((r) => toISODate(new Date(r.startedAt))),
-        ],
-        d.today,
-      ),
-    [app.weight, app.food, app.exercise, d.today],
+      new Set([
+        ...app.weight.map((r) => toISODate(new Date(r.measuredAt))),
+        ...app.food.map((r) => toISODate(new Date(r.consumedAt))),
+        ...app.exercise.map((r) => toISODate(new Date(r.startedAt))),
+        ...app.water.map((r) => toISODate(new Date(r.recordedAt))),
+        ...app.sleep.map((r) => toISODate(new Date(r.wakeAt))),
+      ]),
+    [app.weight, app.food, app.exercise, app.water, app.sleep],
   );
+
+  const loggedToday = recordDates.has(d.today);
+  const streak = useMemo(() => {
+    const anchor = loggedToday ? d.today : toISODate(new Date(Date.now() - 86_400_000));
+    return currentStreak([...recordDates], anchor);
+  }, [recordDates, loggedToday, d.today]);
 
   const goalEta = useMemo(
     () =>
@@ -253,7 +260,8 @@ export default function HomeScreen() {
 
       {/* Body overview */}
       {streak > 0 ? (
-        <View
+        <Pressable
+          onPress={() => (loggedToday ? router.push('/record/weight') : router.push('/record/food'))}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -269,8 +277,10 @@ export default function HomeScreen() {
           <Text style={{ color: c.accent, fontSize: 12, fontWeight: '700' }}>
             {t('home.streak', { days: streak })}
           </Text>
-          <Text style={{ color: c.accent, fontSize: 11 }}>{t('home.streakHint')}</Text>
-        </View>
+          <Text style={{ color: c.accent, fontSize: 11 }}>
+            {loggedToday ? t('home.streakHint') : t('home.streakTodayEmpty')}
+          </Text>
+        </Pressable>
       ) : null}
 
       <Card>

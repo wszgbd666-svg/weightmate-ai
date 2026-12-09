@@ -289,11 +289,16 @@ export default function FoodEntry() {
         ]}
       />
 
-      {mode === 'manual' && frequentFoods.length > 0 ? (
+      {mode === 'manual' ? (
         <Card>
           <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>
             {t('record.frequent')}
           </Text>
+          {frequentFoods.length === 0 ? (
+            <Text style={{ color: c.textTertiary, fontSize: 12, lineHeight: 18 }}>
+              {t('record.frequentEmpty')}
+            </Text>
+          ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {frequentFoods.map((r) => (
               <Pressable
@@ -312,6 +317,7 @@ export default function FoodEntry() {
               </Pressable>
             ))}
           </View>
+          )}
         </Card>
       ) : null}
 

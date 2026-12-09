@@ -277,6 +277,7 @@ export default function ProfileScreen() {
                 return;
               }
               await sendTestReminder(t('profile.weighReminderTitle'), t('profile.testReminderBody'));
+              Alert.alert(t('profile.testReminder'), t('profile.testSent'));
             })()
           }
         >

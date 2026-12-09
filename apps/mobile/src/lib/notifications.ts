@@ -44,22 +44,23 @@ export function configureNotificationHandler(): void {
 }
 
 export async function ensurePermission(): Promise<boolean> {
+  // The channel must exist before the system permission prompt on Android, or the
+  // notification silently fails to display even when permission is granted.
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('reminders', {
+      name: 'Reminders',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#3DDC97',
+    });
+  }
+
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
 
   const asked = await Notifications.requestPermissionsAsync();
-  if (asked.granted) return true;
-
-  // Android 13+ exposes POST_NOTIFICATIONS separately; the channel below is what
-  // actually makes scheduled notifications fire on some OEM builds.
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('reminders', {
-      name: 'Reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-  return false;
+  return asked.granted;
 }
 
 async function cancelById(id: string): Promise<void> {
