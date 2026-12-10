@@ -1,4 +1,4 @@
-import { Download as DownloadIcon, QrCode } from 'lucide-react';
+import { Download as DownloadIcon } from 'lucide-react';
 
 export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
   return (
@@ -57,12 +57,12 @@ export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
 
             <div className="flex justify-center lg:justify-end">
               <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center backdrop-blur-sm">
-                <div className="mx-auto flex h-[132px] w-[132px] items-center justify-center rounded-2xl bg-white">
-                  {/* Placeholder QR: clear pattern, not a fake scannable code */}
-                  <QrCode size={84} strokeWidth={1.1} className="text-ink-300" />
+                <div className="mx-auto flex h-[132px] w-[132px] items-center justify-center rounded-2xl bg-white p-2">
+                  {/* Real code: scans straight to the APK on this host. */}
+                  <img src="/qr-apk.svg" alt="扫码下载 WeightMate AI 安装包" width={116} height={116} />
                 </div>
-                <p className="mt-4 text-[12.5px] font-medium text-white/70">扫码安装</p>
-                <p className="mt-1 text-[11px] text-white/35">二维码待生成</p>
+                <p className="mt-4 text-[12.5px] font-medium text-white/70">扫码下载</p>
+                <p className="mt-1 text-[11px] text-white/35">手机相机扫码即可</p>
               </div>
             </div>
           </div>
