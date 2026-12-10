@@ -36,16 +36,16 @@ export interface ColorScheme {
 }
 
 export const lightColors: ColorScheme = {
-  canvas: '#F6F7F9',
+  canvas: '#F7FBF9',
   surface: '#FFFFFF',
-  surfaceMuted: '#F1F3F5',
-  border: '#E7EAEE',
-  borderStrong: '#D4D9E0',
+  surfaceMuted: '#F0F7F2',
+  border: '#E3EDE7',
+  borderStrong: '#D0DED5',
   text: '#0F1419',
   textSecondary: '#5B6472',
   textTertiary: '#98A1AE',
   accent: '#16A34A',
-  accentSoft: '#E7F6EC',
+  accentSoft: '#ECFDF5',
   accentContrast: '#FFFFFF',
   success: '#16A34A',
   warning: '#D97706',

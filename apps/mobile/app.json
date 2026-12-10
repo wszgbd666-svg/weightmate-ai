@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeightMate AI",
     "slug": "weightmate-ai",
-    "version": "0.9.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "weightmate",
     "userInterfaceStyle": "automatic",
@@ -32,7 +32,7 @@
       "package": "ai.weightmate.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0F12"
+        "backgroundColor": "#16A34A"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -42,7 +42,7 @@
         "android.permission.health.READ_SLEEP",
         "android.permission.RECORD_AUDIO"
       ],
-      "versionCode": 9
+      "versionCode": 10
     },
     "plugins": [
       "expo-router",
