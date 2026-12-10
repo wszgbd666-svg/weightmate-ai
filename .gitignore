@@ -65,3 +65,11 @@ weightmate-latest.apk
 web.zip
 web-deploy.tar.gz
 .ci-job.log
+
+# Build artefacts pulled down for deployment
+.tmp-web/
+.tmp-local/
+weightmate-latest.apk
+web.zip
+web-deploy.tar.gz
+.ci-job.log
