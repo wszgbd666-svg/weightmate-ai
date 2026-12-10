@@ -36,6 +36,10 @@ export const metadata: Metadata = {
     title: 'WeightMate AI',
     description: '让 AI 帮你更科学地管理体重。',
   },
+  icons: {
+    icon: [{ url: '/favicon.png', sizes: '32x32', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+  },
   robots: { index: true, follow: true },
   alternates: { canonical: SITE },
 };
