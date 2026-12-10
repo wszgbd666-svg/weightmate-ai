@@ -4,12 +4,12 @@ export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
   return (
     <section id="download" className="section bg-white">
       <div className="container-page">
-        <div className="reveal relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F1D16] via-[#0B1512] to-[#07200F] px-7 py-12 sm:px-12 sm:py-14">
+        <div className="reveal relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#10312A] via-[#0D2A33] to-[#0A2030] px-7 py-12 sm:px-12 sm:py-14">
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.55]"
             style={{
               background:
-                'radial-gradient(600px 300px at 82% 10%, rgba(34,197,94,0.30) 0%, rgba(0,0,0,0) 62%)',
+                'radial-gradient(560px 300px at 84% 8%, rgba(110,207,154,0.34) 0%, rgba(0,0,0,0) 64%), radial-gradient(480px 280px at 12% 92%, rgba(68,147,178,0.28) 0%, rgba(0,0,0,0) 66%)',
             }}
           />
 
@@ -29,7 +29,7 @@ export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
                   <a
                     href={buildUrl}
                     download
-                    className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-[15px] font-semibold text-[#06210F] transition-all hover:bg-brand-400 active:scale-[0.98]"
+                    className="inline-flex items-center gap-2 rounded-full bg-mint px-6 py-3 text-[15px] font-semibold text-[#07231A] transition-all hover:brightness-110 active:scale-[0.98]"
                   >
                     <DownloadIcon size={18} strokeWidth={2.2} />
                     立即体验 WeightMate AI

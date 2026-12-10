@@ -9,14 +9,14 @@ export function Hero({ latestBuild }: { latestBuild: string | null }) {
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(1100px 620px at 78% 8%, #ECFDF5 0%, rgba(236,253,245,0.35) 45%, rgba(255,255,255,0) 72%)',
+            'radial-gradient(1100px 620px at 78% 8%, #E6FAEF 0%, rgba(230,250,239,0.40) 45%, rgba(255,255,255,0) 72%)',
         }}
       />
       <div
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(700px 420px at 8% 88%, rgba(220,252,231,0.55) 0%, rgba(255,255,255,0) 68%)',
+            'radial-gradient(760px 460px at 12% 92%, rgba(216,240,244,0.65) 0%, rgba(255,255,255,0) 68%)',
         }}
       />
 
@@ -73,7 +73,7 @@ export function Hero({ latestBuild }: { latestBuild: string | null }) {
             className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-[500px] sm:w-[500px]"
             style={{
               background:
-                'conic-gradient(from 210deg at 50% 50%, #DCFCE7 0deg, #F0FDF4 120deg, #BBF7D0 240deg, #DCFCE7 360deg)',
+                'conic-gradient(from 210deg at 50% 50%, #CDEFD9 0deg, #E4F6EA 90deg, #D8EEF4 200deg, #A9DCEA 300deg, #CDEFD9 360deg)',
               filter: 'blur(2px)',
             }}
           />

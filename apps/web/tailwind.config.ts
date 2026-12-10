@@ -24,7 +24,16 @@ const config: Config = {
           400: '#94A3B8',
           300: '#CBD5E1',
         },
-        mint: '#ECFDF5',
+        /** Brand mint sampled from the logo's upper gradient. */
+        mint: '#6ECF9A',
+        /** Teal from the logo's lower gradient — used for the science/tech accent. */
+        teal: {
+          50: '#EFF8FB',
+          100: '#D8F0F4',
+          300: '#7FC0D4',
+          500: '#4493B2',
+          700: '#2E6B85',
+        },
       },
       fontFamily: {
         sans: [
@@ -36,6 +45,10 @@ const config: Config = {
           '"Noto Sans SC"',
           'sans-serif',
         ],
+      },
+      backgroundImage: {
+        'brand-gradient': 'linear-gradient(135deg, #6ECF9A 0%, #4493B2 100%)',
+        'brand-gradient-soft': 'linear-gradient(160deg, #F2FBF5 0%, #EFF8FB 55%, #FFFFFF 100%)',
       },
       boxShadow: {
         card: '0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -12px rgba(16,24,40,0.10)',

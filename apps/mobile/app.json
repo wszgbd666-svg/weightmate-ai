@@ -2,18 +2,12 @@
   "expo": {
     "name": "WeightMate AI",
     "slug": "weightmate-ai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "scheme": "weightmate",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/icon.png",
-      "backgroundColor": "#0B0F12",
-      "resizeMode": "contain",
-      "imageWidth": 160
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -32,7 +26,7 @@
       "package": "ai.weightmate.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#16A34A"
+        "backgroundColor": "#6ECF9A"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -42,7 +36,7 @@
         "android.permission.health.READ_SLEEP",
         "android.permission.RECORD_AUDIO"
       ],
-      "versionCode": 10
+      "versionCode": 11
     },
     "plugins": [
       "expo-router",
@@ -52,6 +46,15 @@
         {
           "photosPermission": "Allow WeightMate to read photos so you can log a meal.",
           "cameraPermission": "Allow WeightMate to use the camera for food recognition."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#FFFFFF",
+          "resizeMode": "contain"
         }
       ]
     ],
@@ -69,6 +72,7 @@
         "projectId": "d28455d1-9b18-4e90-9ac3-b1f6cbabc745"
       }
     },
-    "owner": "wszgbd"
+    "owner": "wszgbd",
+    "backgroundColor": "#FFFFFF"
   }
 }
