@@ -57,3 +57,11 @@ supabase/.env
 .probe/
 .export-check/
 .build/
+
+# Build artefacts pulled down for deployment
+.tmp-web/
+.tmp-local/
+weightmate-latest.apk
+web.zip
+web-deploy.tar.gz
+.ci-job.log
