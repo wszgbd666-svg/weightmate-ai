@@ -73,3 +73,7 @@ weightmate-latest.apk
 web.zip
 web-deploy.tar.gz
 .ci-job.log
+
+.tmp-deploy/
+web2.zip
+web-final.tar.gz
