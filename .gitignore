@@ -77,3 +77,7 @@ web-deploy.tar.gz
 .tmp-deploy/
 web2.zip
 web-final.tar.gz
+
+.tmp-deploy/
+web2.zip
+web-final.tar.gz
