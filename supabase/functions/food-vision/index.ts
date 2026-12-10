@@ -63,6 +63,11 @@ Deno.serve(async (req) => {
       return error('text_required', 400);
     }
 
+    // A short user note ("half portion", "extra oil", "plus a bowl of rice")
+    // is more reliable than the model's guess about portion and cooking method.
+    const hint =
+      typeof body?.hint === 'string' ? body.hint.trim().slice(0, 200) : '';
+
     const quota = await checkQuota(supabase, caller.id);
     if (!quota.allowed) return error('quota_exceeded', 429, { used: quota.used, limit: quota.limit });
 
@@ -71,10 +76,18 @@ Deno.serve(async (req) => {
         { role: 'system', content: foodVisionPrompt(locale) },
         {
           role: 'user',
-          content:
-            mode === 'photo'
-              ? 'Estimate the nutrition of this meal.'
-              : `Estimate the nutrition of: ${String(body.text).slice(0, 300)}`,
+          content: (() => {
+            if (mode === 'photo') {
+              const base = 'Estimate the nutrition of this meal.';
+              return hint
+                ? `${base} The user adds this note about it: "${hint}". Trust the note over your own read of the photo for portion, ingredients and cooking method.`
+                : base;
+            }
+            const text = String(body.text).slice(0, 300);
+            return hint
+              ? `Estimate the nutrition of: ${text}. Extra note: "${hint}".`
+              : `Estimate the nutrition of: ${text}`;
+          })(),
         },
       ],
       temperature: 0.2,

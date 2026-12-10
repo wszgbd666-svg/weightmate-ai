@@ -133,11 +133,19 @@ export async function estimateFoodFromPhoto(input: {
   base64: string;
   mimeType: string;
   locale: 'zh' | 'en';
+  /** Free-text note from the user: portion, ingredients, cooking method. */
+  hint?: string;
 }): Promise<FoodEstimate> {
   const client = getSupabase();
   if (!client) throw new AIError('not_configured');
   const { data, error } = await client.functions.invoke('food-vision', {
-    body: { mode: 'photo', image: input.base64, mimeType: input.mimeType, locale: input.locale },
+    body: {
+      mode: 'photo',
+      image: input.base64,
+      mimeType: input.mimeType,
+      locale: input.locale,
+      hint: input.hint ?? '',
+    },
   });
   if (error) throw await mapErrorWithBody(error);
   return toEstimate((data as { estimate?: unknown })?.estimate);

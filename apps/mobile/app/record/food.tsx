@@ -3,7 +3,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, Image } from 'react-native';
 import { FormScreen } from '../../src/components/FormScreen';
 import { RecordHistory } from '../../src/components/RecordHistory';
 import { CameraIcon } from '../../src/components/icons';
@@ -22,7 +22,7 @@ import { mealKey, MEAL_ORDER } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme';
 
-type Mode = 'manual' | 'ai_text' | 'photo';
+type Mode = 'manual' | 'ai';
 
 const toNum = (value: string): number => {
   const n = Number(value.replace(',', '.'));
@@ -36,6 +36,7 @@ export default function FoodEntry() {
   const app = useApp();
 
   const [mode, setMode] = useState<Mode>('manual');
+  const [pickedPhoto, setPickedPhoto] = useState<{ uri: string } | null>(null);
   const [meal, setMeal] = useState<MealType>('lunch');
   const [name, setName] = useState('');
   const [grams, setGrams] = useState('100');
@@ -94,29 +95,15 @@ export default function FoodEntry() {
     setConfidence(est.confidence);
   };
 
-  const handleTextEstimate = async () => {
-    if (aiText.trim().length < 2) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const est = await estimateFoodFromText({ text: aiText.trim(), locale: language });
-      applyEstimate(est);
-      setNotice(t('record.aiEstimateHint'));
-    } catch (e) {
-      setError(aiErrorMessage(t, e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
-  const handlePhoto = async (fromCamera: boolean) => {
+  /** Picks a photo but does not send it: the user may still want to add a note. */
+  const pickPhoto = async (fromCamera: boolean) => {
     setError(null);
     const permission = fromCamera
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError(t('errors.generic'));
+      setError(t('record.needPhotoPermission'));
       return;
     }
     const result = fromCamera
@@ -127,32 +114,52 @@ export default function FoodEntry() {
         });
     if (result.canceled) return;
     const asset = result.assets[0];
-    if (!asset?.uri) {
-      setError(t('errors.generic'));
+    if (!asset?.uri) return;
+    setPickedPhoto({ uri: asset.uri });
+  };
+
+  /**
+   * One entry point for both inputs: a photo, a description, or a photo plus a
+   * note. The note is the reliable part — people know they used two spoons of oil.
+   */
+  const handleAiEstimate = async () => {
+    const note = aiText.trim();
+    if (!pickedPhoto && note.length < 2) {
+      setError(t('record.aiNeedsInput'));
       return;
     }
 
+    setError(null);
     setBusy(true);
     try {
-      // A phone photo is 2-5 MB and base64 inflates it further, while an Edge
-      // Function request body is capped at 2 MB. Downscale to 1024px first.
-      const shrunk = await ImageManipulator.manipulateAsync(
-        asset.uri,
-        [{ resize: { width: 1024 } }],
-        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-      );
-      if (!shrunk.base64) throw new Error('image_encode_failed');
+      let est: Awaited<ReturnType<typeof estimateFoodFromText>>;
 
-      const est = await estimateFoodFromPhoto({
-        base64: shrunk.base64,
-        mimeType: 'image/jpeg',
-        locale: language,
-      });
+      if (pickedPhoto) {
+        // A phone photo is 2-5 MB and base64 inflates it further, while an Edge
+        // Function request body is capped at 2 MB. Downscale to 1024px first.
+        const shrunk = await ImageManipulator.manipulateAsync(
+          pickedPhoto.uri,
+          [{ resize: { width: 1024 } }],
+          { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+        );
+        if (!shrunk.base64) throw new Error('image_encode_failed');
+        est = await estimateFoodFromPhoto({
+          base64: shrunk.base64,
+          mimeType: 'image/jpeg',
+          locale: language,
+          hint: note || undefined,
+        });
+      } else {
+        est = await estimateFoodFromText({ text: note, locale: language });
+      }
+
       applyEstimate(est);
+      // Move to the form so the estimate is visible and editable — staying on the
+      // input screen made results look like nothing happened.
+      setMode('manual');
       setNotice(t('record.aiEstimateHint'));
+      setPickedPhoto(null);
     } catch (e) {
-      // Surface the underlying reason — a silent generic message makes field
-      // failures undiagnosable.
       setError(aiErrorMessage(t, e));
     } finally {
       setBusy(false);
@@ -284,8 +291,7 @@ export default function FoodEntry() {
         onChange={setMode}
         options={[
           { value: 'manual', label: t('record.manualEntry') },
-          { value: 'ai_text', label: t('common.aiEstimate') },
-          { value: 'photo', label: t('record.photoRecognize') },
+          { value: 'ai', label: t('record.aiRecognize') },
         ]}
       />
 
@@ -321,17 +327,51 @@ export default function FoodEntry() {
         </Card>
       ) : null}
 
-      {mode === 'ai_text' ? (
+      {mode === 'ai' ? (
         <Card>
+          <Text style={{ color: c.textTertiary, fontSize: 12, lineHeight: 18 }}>
+            {t('record.aiHint')}
+          </Text>
+          <Row style={{ gap: spacing.sm }}>
+            <Pressable
+              onPress={() => void pickPhoto(true)}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.lg, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 6 }}
+            >
+              <CameraIcon color={c.text} />
+              <Text style={{ color: c.text, fontSize: 13 }}>{t('record.takePhoto')}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void pickPhoto(false)}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.lg, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 6 }}
+            >
+              <CameraIcon color={c.textSecondary} />
+              <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('record.pickPhoto')}</Text>
+            </Pressable>
+          </Row>
+
+          {pickedPhoto ? (
+            <View style={{ gap: spacing.xs }}>
+              <Image
+                source={{ uri: pickedPhoto.uri }}
+                style={{ width: '100%', height: 160, borderRadius: 12 }}
+                resizeMode="cover"
+              />
+              <Pressable onPress={() => setPickedPhoto(null)}>
+                <Text style={{ color: c.danger, fontSize: 12 }}>{t('record.removePhoto')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
           <TextField
-            label={t('record.foodName')}
+            label={t('record.aiNote')}
             value={aiText}
             onChangeText={setAiText}
-            placeholder={language === 'zh' ? '例如：两个鸡蛋、一碗米饭和一杯牛奶' : 'e.g. two eggs, a bowl of rice and a glass of milk'}
+            placeholder={t('record.aiNotePlaceholder')}
             multiline
           />
+
           <Pressable
-            onPress={() => void handleTextEstimate()}
+            onPress={() => void handleAiEstimate()}
             disabled={busy}
             style={{
               flexDirection: 'row',
@@ -345,36 +385,9 @@ export default function FoodEntry() {
           >
             {busy ? <ActivityIndicator color={c.accent} /> : <CameraIcon size={18} color={c.accent} />}
             <Text style={{ color: c.accent, fontSize: 14, fontWeight: '600' }}>
-              {busy ? t('coach.thinking') : t('home.generate')}
+              {busy ? t('coach.thinking') : t('record.aiRecognizeNow')}
             </Text>
           </Pressable>
-        </Card>
-      ) : null}
-
-      {mode === 'photo' ? (
-        <Card>
-          <Row style={{ gap: spacing.sm }}>
-            <Pressable
-              onPress={() => void handlePhoto(true)}
-              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.xl, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 8 }}
-            >
-              <CameraIcon color={c.text} />
-              <Text style={{ color: c.text, fontSize: 13 }}>{t('record.photoRecognize')}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void handlePhoto(false)}
-              style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.xl, borderRadius: 12, backgroundColor: c.surfaceMuted, gap: 8 }}
-            >
-              <CameraIcon color={c.textSecondary} />
-              <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('common.edit')}</Text>
-            </Pressable>
-          </Row>
-          {busy ? (
-            <Row justify="center" style={{ gap: 8 }}>
-              <ActivityIndicator color={c.accent} />
-              <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t('coach.thinking')}</Text>
-            </Row>
-          ) : null}
         </Card>
       ) : null}
 
