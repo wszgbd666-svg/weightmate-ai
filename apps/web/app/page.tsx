@@ -9,9 +9,11 @@ import { ScrollReveal } from '@/components/ScrollReveal';
 import { Showcase } from '@/components/Showcase';
 import { Steps } from '@/components/Steps';
 
-/** Fallback build link; overridable per deployment via NEXT_PUBLIC_APK_URL. */
-const DEFAULT_APK =
-  'https://expo.dev/artifacts/eas/Ng8mg1jVNyjEgQImDQ0lYGSW5wseyyQp3-6m79UXbRA.apk';
+/**
+ * Served from our own host so the link never expires the way an EAS artifact
+ * URL does. Override with NEXT_PUBLIC_APK_URL if the file moves.
+ */
+const DEFAULT_APK = '/downloads/weightmate.apk';
 
 export default function HomePage() {
   const buildUrl = process.env.NEXT_PUBLIC_APK_URL || DEFAULT_APK;
