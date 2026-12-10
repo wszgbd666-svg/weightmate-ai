@@ -130,16 +130,22 @@ jobs:
           set -euo pipefail
           npx next build
 
-          BASE=apps/web/.next/standalone
-          if [ ! -f "$BASE/apps/web/server.js" ]; then
-            echo "::error::standalone entry missing at $BASE/apps/web/server.js"
-            find .next/standalone -maxdepth 3 -name server.js | head -5
+          # The standalone layout depends on outputFileTracingRoot, so probe it
+          # instead of assuming a path.
+          if [ -f .next/standalone/server.js ]; then
+            BASE=.next/standalone
+          elif [ -f .next/standalone/apps/web/server.js ]; then
+            BASE=.next/standalone/apps/web
+          else
+            echo "::error::standalone output not found"
+            find .next/standalone -maxdepth 4 -name server.js 2>/dev/null || true
             exit 1
           fi
 
-          mkdir -p "$BASE/apps/web/.next"
-          cp -r .next/static "$BASE/apps/web/.next/static"
-          if [ -d public ]; then cp -r public "$BASE/apps/web/public"; fi
+          echo "standalone root: $BASE"
+          mkdir -p "$BASE/.next"
+          cp -r .next/static "$BASE/.next/static"
+          if [ -d public ]; then cp -r public "$BASE/public"; fi
 
           tar -czf /tmp/web-standalone.tar.gz -C .next/standalone .
           ls -lh /tmp/web-standalone.tar.gz
