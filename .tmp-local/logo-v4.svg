@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="lg" x1="230" y1="160" x2="820" y2="880" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7DEBAA"/>
+      <stop offset="0.42" stop-color="#38CE7B"/>
+      <stop offset="1" stop-color="#0F9C4B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Leaf: round body, pointed tip toward 1-2 o'clock -->
+  <path fill="url(#lg)" d="
+    M 512 116
+    C 690 116, 812 190, 872 316
+    C 898 370, 928 404, 946 422
+    C 958 434, 948 456, 928 486
+    C 900 528, 878 596, 846 656
+    C 786 766, 672 852, 566 892
+    C 546 900, 528 904, 512 904
+    C 386 904, 260 848, 174 742
+    C 100 648, 70 528, 84 430
+    C 102 316, 182 204, 300 150
+    C 368 118, 440 116, 512 116 Z
+  "/>
+
+  <g fill="#FFFFFF">
+    <!-- Head sits above the shoulders, clearly visible -->
+    <circle cx="512" cy="334" r="56"/>
+    <!-- Arms rise steeply from the shoulders, body narrows then runs down -->
+    <path d="
+      M 512 428
+      L 388 268
+      L 336 314
+      L 478 500
+      L 472 828
+      Q 472 876 512 876
+      Q 552 876 552 828
+      L 546 500
+      L 688 314
+      L 636 268
+      L 512 428
+      Z
+    "/>
+  </g>
+</svg>
