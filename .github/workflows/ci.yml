@@ -165,6 +165,26 @@ jobs:
           CI: '1'
         run: npx expo export --platform ios --output-dir /tmp/mobile-bundle
 
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.daemon=false'
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --console=plain
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: weightmate-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Upload bundle metadata
         uses: actions/upload-artifact@v4
         with:
