@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand: #16a34a;
+  --brand-light: #22c55e;
+  --ink: #0b1210;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white text-ink-900 antialiased;
+    font-feature-settings: 'kern' 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Chinese text needs slightly looser leading than Latin defaults. */
+  p,
+  li {
+    @apply leading-[1.75];
+  }
+
+  ::selection {
+    background: #bbf7d0;
+    color: #14532d;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1180px] px-5 sm:px-8;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 px-6 py-3
+           text-[15px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(22,163,74,0.6)]
+           transition-all duration-200 hover:bg-brand-700 hover:shadow-[0_12px_28px_-10px_rgba(22,163,74,0.7)]
+           active:scale-[0.98] focus-visible:outline focus-visible:outline-2
+           focus-visible:outline-offset-2 focus-visible:outline-brand-600;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink-300/70
+           bg-white/80 px-6 py-3 text-[15px] font-semibold text-ink-900 backdrop-blur
+           transition-all duration-200 hover:border-ink-400 hover:bg-white active:scale-[0.98];
+  }
+
+  .card {
+    @apply rounded-3xl border border-black/[0.04] bg-white shadow-card transition-all duration-300;
+  }
+
+  .card-hover {
+    @apply hover:-translate-y-1 hover:shadow-lift;
+  }
+
+  .eyebrow {
+    @apply text-[12px] font-semibold uppercase tracking-[0.14em] text-brand-600;
+  }
+
+  .section {
+    @apply py-16 sm:py-20 lg:py-24;
+  }
+
+  .h-section {
+    @apply text-[26px] font-bold leading-tight tracking-tight text-ink-900 sm:text-[32px] lg:text-[36px];
+  }
+
+  /* Scroll-reveal: elements start hidden and animate in when observed. */
+  .reveal {
+    opacity: 0;
+    transform: translateY(20px);
+    transition:
+      opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+
+  .reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Hide scrollbar on the horizontal showcase strip while keeping it scrollable. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

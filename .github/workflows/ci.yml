@@ -121,6 +121,37 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+
+      - name: Build marketing site
+        working-directory: apps/web
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npx next build
+
+          BASE=apps/web/.next/standalone
+          if [ ! -f "$BASE/apps/web/server.js" ]; then
+            echo "::error::standalone entry missing at $BASE/apps/web/server.js"
+            find .next/standalone -maxdepth 3 -name server.js | head -5
+            exit 1
+          fi
+
+          mkdir -p "$BASE/apps/web/.next"
+          cp -r .next/static "$BASE/apps/web/.next/static"
+          if [ -d public ]; then cp -r public "$BASE/apps/web/public"; fi
+
+          tar -czf /tmp/web-standalone.tar.gz -C .next/standalone .
+          ls -lh /tmp/web-standalone.tar.gz
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-standalone
+          path: /tmp/web-standalone.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Bundle mobile app
         working-directory: apps/mobile
         env:

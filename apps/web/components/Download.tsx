@@ -1,0 +1,73 @@
+import { Download as DownloadIcon, QrCode } from 'lucide-react';
+
+export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
+  return (
+    <section id="download" className="section bg-white">
+      <div className="container-page">
+        <div className="reveal relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F1D16] via-[#0B1512] to-[#07200F] px-7 py-12 sm:px-12 sm:py-14">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.55]"
+            style={{
+              background:
+                'radial-gradient(600px 300px at 82% 10%, rgba(34,197,94,0.30) 0%, rgba(0,0,0,0) 62%)',
+            }}
+          />
+
+          <div className="relative grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+            <div>
+              <h2 className="text-[27px] font-bold leading-tight tracking-tight text-white sm:text-[34px]">
+                准备好开启你的
+                <br className="hidden sm:block" />
+                健康管理之旅了吗？
+              </h2>
+              <p className="mt-4 max-w-[460px] text-[14.5px] leading-[1.8] text-white/60">
+                目前提供 Android 安装包，尚未上架应用商店。安装时会提示「未知来源应用」，允许即可。
+              </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {buildUrl ? (
+                  <a
+                    href={buildUrl}
+                    download
+                    className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-[15px] font-semibold text-[#06210F] transition-all hover:bg-brand-400 active:scale-[0.98]"
+                  >
+                    <DownloadIcon size={18} strokeWidth={2.2} />
+                    立即体验 WeightMate AI
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3 text-[15px] font-semibold text-white/50">
+                    <DownloadIcon size={18} />
+                    安装包即将上线
+                  </span>
+                )}
+                <a
+                  href="#faq"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[15px] font-semibold text-white/80 transition-colors hover:bg-white/5"
+                >
+                  安装遇到问题？
+                </a>
+              </div>
+
+              <p className="mt-5 text-[12px] leading-relaxed text-white/35">
+                {buildUrl
+                  ? '安装包为内测版本，功能持续更新中。'
+                  : '下载地址待配置，请留意后续更新。'}
+              </p>
+            </div>
+
+            <div className="flex justify-center lg:justify-end">
+              <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center backdrop-blur-sm">
+                <div className="mx-auto flex h-[132px] w-[132px] items-center justify-center rounded-2xl bg-white">
+                  {/* Placeholder QR: clear pattern, not a fake scannable code */}
+                  <QrCode size={84} strokeWidth={1.1} className="text-ink-300" />
+                </div>
+                <p className="mt-4 text-[12.5px] font-medium text-white/70">扫码安装</p>
+                <p className="mt-1 text-[11px] text-white/35">二维码待生成</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
