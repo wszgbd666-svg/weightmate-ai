@@ -2,12 +2,14 @@
 
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Logo } from './Logo';
 
 const LINKS = [
   { href: '#features', label: '产品功能' },
   { href: '#showcase', label: '产品界面' },
   { href: '#how', label: '使用介绍' },
+  { href: '/wellness', label: '养生功法' },
   { href: '#about', label: '关于我们' },
   { href: '#faq', label: '常见问题' },
 ];
@@ -45,15 +47,19 @@ export function Nav({ latestBuild }: { latestBuild: string | null }) {
         </a>
 
         <nav className="hidden items-center gap-1 lg:flex">
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="rounded-full px-3.5 py-2 text-[14px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
-            >
-              {link.label}
-            </a>
-          ))}
+          {LINKS.map((link) => {
+            const cls =
+              'rounded-full px-3.5 py-2 text-[14px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700';
+            return link.href.startsWith('/') ? (
+              <Link key={link.href} href={link.href} className={cls}>
+                {link.label}
+              </Link>
+            ) : (
+              <a key={link.href} href={link.href} className={cls}>
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
