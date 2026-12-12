@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "WeightMate AI",
+    "slug": "weightmate-ai",
+    "version": "1.2.0",
+    "orientation": "portrait",
+    "scheme": "weightmate",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.weightmate.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "WeightMate uses the camera to recognise the food on your plate.",
+        "NSPhotoLibraryUsageDescription": "WeightMate needs access to your photos so you can log a meal from an existing picture.",
+        "NSHealthShareUsageDescription": "WeightMate reads steps, workouts, sleep and weight so your dashboard stays in sync.",
+        "NSHealthUpdateUsageDescription": "WeightMate can save the weight and water you log back to Apple Health.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ai.weightmate.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#6ECF9A"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "versionCode": 12
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow WeightMate to read photos so you can log a meal.",
+          "cameraPermission": "Allow WeightMate to use the camera for food recognition."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#FFFFFF",
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "d28455d1-9b18-4e90-9ac3-b1f6cbabc745"
+      }
+    },
+    "owner": "wszgbd",
+    "backgroundColor": "#FFFFFF"
+  }
+}
