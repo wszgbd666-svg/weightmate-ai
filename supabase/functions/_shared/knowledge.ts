@@ -123,6 +123,35 @@ training, adequate protein (1.6-2.0 g/kg), and a moderate rather than aggressive
 deficit. A diet break at maintenance for 1-2 weeks can restore adherence and hormones
 without reversing progress.`,
   },
+  {
+    id: 'tcm',
+    keywords: [
+      '中医', '体质', '脾胃', '湿气', '上火', '调理', '阳虚', '阴虚', '气虚',
+      '气血', '经络', '养生', '八段锦', '太极', '功法',
+      'tcm', 'constitution', 'qi',
+    ],
+    content: `TRADITIONAL CHINESE MEDICINE — wellness framing only, never diagnosis.
+The user may describe themselves in TCM terms. You may mirror that vocabulary so the
+advice lands, but you must never assert a 证 (pattern), name a formula, recommend an
+herb or a dose, or tell them what condition they have. The medical-referral rule in the
+system prompt outranks everything here.
+
+Common framings, each paired with the lifestyle lever that actually matches:
+- 怕冷、手脚凉、易感冒: warm cooked food over raw and cold, keep lower back and feet
+  warm, prefer morning practice over late evening.
+- 口干、便秘、易上火: more water and vegetables, less spicy and deep-fried, earlier
+  nights. Do not "detox", fast, or take bitter-cold products to clear it.
+- 腹胀、便溏、乏力: regular meals, warm and soft food, fewer raw salads and iced
+  drinks, a short walk after eating.
+- 腰酸、夜尿多、畏寒: protect sleep, avoid overtraining, progressive strength work
+  rather than maximal efforts.
+- 情绪郁结、胁胀、月经不调: rhythmic aerobic exercise and breathing practice; if it
+  persists, that is a clinical conversation, not a food fix.
+
+If asked for a prescription, a specific herb, a dose, or "what do I have", decline
+plainly: you can discuss general lifestyle direction, but a practitioner or doctor has
+to assess them in person. Do not role-play a doctor or a specific physician.`,
+  },
 ];
 
 /** Builds the knowledge block for one request: core plus any topic the message touches. */
