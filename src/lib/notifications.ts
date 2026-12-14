@@ -24,7 +24,9 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   weighHour: 8,
   log: false,
   logHour: 20,
-  nightly: false,
+  // On by default: the nightly summary is the one reminder that carries real
+  // value (today's numbers + one suggestion), and the product promises it.
+  nightly: true,
 };
 
 const NIGHTLY_REMINDER_ID = 'nightly-summary';
@@ -194,6 +196,11 @@ export async function refreshNightlyReminder(
       ? { ...DEFAULT_REMINDERS, ...(JSON.parse(raw) as Partial<ReminderSettings>) }
       : DEFAULT_REMINDERS;
     if (!settings.nightly) return;
+
+    // The Android channel must exist before scheduling, otherwise the notification
+    // is silently dropped. ensurePermission is idempotent and cheap.
+    const permitted = await ensurePermission();
+    if (!permitted) return;
 
     await cancelById(NIGHTLY_REMINDER_ID);
     await scheduleDaily(NIGHTLY_REMINDER_ID, NIGHTLY_HOUR, title, buildNightlyBody(summary));

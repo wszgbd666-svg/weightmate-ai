@@ -30,6 +30,7 @@ import { useI18n } from '../../src/i18n';
 import { AIError, generateDailyInsight } from '../../src/lib/ai';
 import { buildCoachContext } from '../../src/lib/coachContext';
 import { refreshNightlyReminder } from '../../src/lib/notifications';
+import { useStepCount } from '../../src/lib/steps';
 import { safetyKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -170,6 +171,8 @@ export default function HomeScreen() {
     }
   };
 
+  const steps = useStepCount();
+
   const nutritionRows = [
     { key: 'protein' as const, label: t('home.protein'), value: d.nutrition.proteinG, target: d.macros?.proteinG ?? null, color: c.series1 },
     { key: 'carbs' as const, label: t('home.carbs'), value: d.nutrition.carbsG, target: d.macros?.carbsG ?? null, color: c.series4 },
@@ -210,6 +213,25 @@ export default function HomeScreen() {
           </View>
         ) : null}
       </Row>
+
+      <Card style={{ gap: spacing.sm }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>今日步数</Text>
+          <Text style={{ color: steps.available ? c.accent : c.textTertiary, fontSize: 20, fontWeight: '700' }}>
+            {steps.available ? (steps.ready ? steps.steps.toLocaleString() : '—') : '不可用'}
+          </Text>
+        </Row>
+        {steps.available ? (
+          <ProgressBar value={Math.min(1, steps.steps / 8000)} color={c.accent} />
+        ) : (
+          <Text style={{ color: c.textTertiary, fontSize: 12 }}>
+            这台设备没有计步传感器，或未授权运动识别。
+          </Text>
+        )}
+        <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+          {steps.available ? '目标 8,000 步 · 实时更新' : ''}
+        </Text>
+      </Card>
 
       {d.flags.length > 0 ? (
         <Banner
