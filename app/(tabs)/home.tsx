@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { LegendDot, LineChart } from '../../src/components/charts';
 import {
   Banner,
@@ -215,22 +216,46 @@ export default function HomeScreen() {
       </Row>
 
       <Card style={{ gap: spacing.sm }}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ color: c.textSecondary, fontSize: 13, fontWeight: '600' }}>今日步数</Text>
-          <Text style={{ color: steps.available ? c.accent : c.textTertiary, fontSize: 20, fontWeight: '700' }}>
-            {steps.available ? (steps.ready ? steps.steps.toLocaleString() : '—') : '不可用'}
-          </Text>
+        <Row style={{ alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textTertiary, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 }}>
+              今日步数
+            </Text>
+            <Row justify="flex-start" style={{ alignItems: 'baseline', gap: 5, marginTop: 3 }}>
+              <Text
+                style={{
+                  color: c.text,
+                  fontSize: 34,
+                  fontWeight: '800',
+                  letterSpacing: -0.8,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {steps.available ? (steps.ready ? steps.steps.toLocaleString() : '—') : '—'}
+              </Text>
+              <Text style={{ color: c.textTertiary, fontSize: 13 }}>步</Text>
+            </Row>
+            <Text style={{ color: c.textSecondary, fontSize: 12, marginTop: 3 }}>
+              {!steps.available
+                ? '未授权运动识别，或这台设备没有计步传感器'
+                : steps.steps >= 8000
+                  ? '已达标，今天走够了'
+                  : `还差 ${(8000 - steps.steps).toLocaleString()} 步到 8,000`}
+            </Text>
+          </View>
+          <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+            <StepRing
+              progress={steps.available ? steps.steps / 8000 : 0}
+              color={c.accent}
+              track={c.surfaceMuted}
+              size={56}
+              strokeWidth={6}
+            />
+            <Text style={{ position: 'absolute', color: c.text, fontSize: 12, fontWeight: '700' }}>
+              {steps.available ? `${Math.min(100, Math.round((steps.steps / 8000) * 100))}%` : '--'}
+            </Text>
+          </View>
         </Row>
-        {steps.available ? (
-          <ProgressBar value={Math.min(1, steps.steps / 8000)} color={c.accent} />
-        ) : (
-          <Text style={{ color: c.textTertiary, fontSize: 12 }}>
-            这台设备没有计步传感器，或未授权运动识别。
-          </Text>
-        )}
-        <Text style={{ color: c.textTertiary, fontSize: 11 }}>
-          {steps.available ? '目标 8,000 步 · 实时更新' : ''}
-        </Text>
       </Card>
 
       {d.flags.length > 0 ? (
@@ -636,5 +661,41 @@ export default function HomeScreen() {
 
       <View style={{ height: spacing.xl }} />
     </Screen>
+  );
+}
+
+function StepRing({
+  progress,
+  color,
+  track,
+  size = 56,
+  strokeWidth = 6,
+}: {
+  progress: number;
+  color: string;
+  track: string;
+  size?: number;
+  strokeWidth?: number;
+}) {
+  const r = (size - strokeWidth) / 2;
+  const len = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, progress));
+  const cxy = size / 2;
+  return (
+    <Svg width={size} height={size}>
+      <Circle cx={cxy} cy={cxy} r={r} stroke={track} strokeWidth={strokeWidth} fill="none" />
+      <Circle
+        cx={cxy}
+        cy={cxy}
+        r={r}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray={`${len} ${len}`}
+        strokeDashoffset={len * (1 - pct)}
+        transform={`rotate(-90 ${cxy} ${cxy})`}
+      />
+    </Svg>
   );
 }
