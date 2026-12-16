@@ -52,6 +52,8 @@ class Settings:
 
     # --- 其他 ---
     cors_origins: str = os.getenv("CORS_ORIGINS", "*")
+    # 部署在子路径（如 /agent）时设置，Swagger 文档才能拿到正确的 openapi.json 地址
+    root_path: str = os.getenv("ROOT_PATH", "")
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
     searxng_url: str = os.getenv("SEARXNG_URL", "").rstrip("/")
 

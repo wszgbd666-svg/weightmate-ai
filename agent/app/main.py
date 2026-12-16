@@ -63,6 +63,7 @@ app = FastAPI(
     description="Python + FastAPI 的健康管理智能体后端：大模型流式对话、Function Calling、RAG、语音前端、图像/视频识别。",
     version="1.0.0",
     lifespan=lifespan,
+    root_path=settings.root_path,
 )
 
 app.add_middleware(
