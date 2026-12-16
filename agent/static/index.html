@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WeightMate AI · 智能体演示</title>
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">W</div>
+        <div>
+          <h1>WeightMate AI 智能体</h1>
+          <p class="sub">Python + FastAPI · Function Calling · RAG · 语音 · 视觉</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <label class="inline-field">
+          <span>传输</span>
+          <select id="transport">
+            <option value="sse" selected>SSE 流式</option>
+            <option value="ws">WebSocket</option>
+          </select>
+        </label>
+        <label class="switch">
+          <input type="checkbox" id="tts-toggle" checked />
+          <span>语音播报</span>
+        </label>
+        <span id="conn-status" class="pill pill-warn">连接中…</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="chat-panel">
+        <div id="messages" class="messages" aria-live="polite"></div>
+
+        <div class="composer">
+          <div class="chips" id="quick-chips">
+            <button class="chip" data-text="帮我记录：午饭吃了番茄炒蛋盖饭 650 千卡">记录午饭</button>
+            <button class="chip" data-text="我偏寒湿体质，适合练什么功法？">体质与功法</button>
+            <button class="chip" data-text="算一下我的基础代谢：男 30 岁 175cm 72kg 轻度活动">算基础代谢</button>
+            <button class="chip" data-text="今天吃了多少？">今日汇总</button>
+          </div>
+          <div class="input-row">
+            <input type="file" id="file-image" accept="image/*" hidden />
+            <input type="file" id="file-video" accept="video/*" hidden />
+            <button class="icon-btn" id="btn-image" title="上传食物图片识别">📷</button>
+            <button class="icon-btn" id="btn-video" title="上传视频关键帧分析">🎬</button>
+            <button class="icon-btn" id="btn-mic" title="语音输入">🎤</button>
+            <input id="input-text" type="text" placeholder="问我：记录饮食、查汇总、问体质和功法…" autocomplete="off" />
+            <button class="send-btn" id="btn-send">发送</button>
+          </div>
+          <p class="hint" id="hint">提示：麦克风使用浏览器 Web Speech API；回复播报使用 speechSynthesis。示例账号 demo。</p>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>今日汇总</h2>
+            <button id="btn-refresh-summary" class="link-btn">刷新</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-num" id="sum-kcal">–</span><span class="stat-label">千卡</span></div>
+            <div class="stat"><span class="stat-num" id="sum-protein">–</span><span class="stat-label">蛋白 g</span></div>
+            <div class="stat"><span class="stat-num" id="sum-meals">–</span><span class="stat-label">餐</span></div>
+            <div class="stat"><span class="stat-num" id="sum-weight">–</span><span class="stat-label">体重 kg</span></div>
+          </div>
+          <p class="nightly" id="nightly-text">今晚 21:00 会自动生成小结。</p>
+          <button id="btn-run-summary" class="primary-ghost">立即生成今日小结</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>今日记录</h2></div>
+          <ul id="meal-list" class="meal-list">
+            <li class="empty">加载中…</li>
+          </ul>
+        </div>
+
+        <div class="card tips">
+          <h2>它能做什么</h2>
+          <ul>
+            <li><b>Function Calling</b>：记录饮食 / 体重 / 查今日汇总 / 算 BMR</li>
+            <li><b>RAG</b>：检索营养与中医养生知识库并标注来源</li>
+            <li><b>语音</b>：麦克风输入 + 回复朗读</li>
+            <li><b>视觉</b>：食物照片识别热量；视频抽帧分析动作</li>
+            <li><b>数据库</b>：SQLModel + SQLite 增删改查</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <script src="static/app.js"></script>
+</body>
+</html>
