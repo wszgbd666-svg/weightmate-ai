@@ -84,3 +84,13 @@ web-final.tar.gz
 w.zip
 w2.zip
 websrc.tar.gz
+
+# python agent
+agent/.env
+agent/*.db
+agent/**/__pycache__/
+agent/.pytest_cache/
+agent/venv/
+__pycache__/
+*.pyc
+.pytest_cache/
