@@ -1,0 +1,283 @@
+# WeightMate AI 智能体 · 技术设计文档（Technical Design）
+
+| 项目 | 内容 |
+| --- | --- |
+| 文档版本 | v1.0（2026-12-16） |
+| 对应规格 | `docs/sdd/01-spec.md` v1.0 |
+| 代码目录 | `agent/`（Python 3.10 + FastAPI） |
+| GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
+
+> 按课程要求，本文档中的版本管理平台统一写作 **GitHub**。
+
+---
+
+## 1. 概述与约束
+
+- **技术栈**：Python 3.10 + FastAPI + Pydantic v2 + SQLModel（SQLite）+ httpx；前端为 FastAPI 托管的单页 HTML/JS。
+- **大模型**：OpenAI 兼容接口（DeepSeek，`LLM_MODEL=deepseek-flash`），支持函数调用与 SSE 流式。
+- **视觉模型**：火山方舟 Ark 多模态（`doubao-seed-2-1-lite-260915`）。
+- **部署约束**：与现有官网共用一台 2C/2G 云服务器和 nginx/SSL；不动现有 8002 站点。
+- **安全约束**：密钥只存在于服务器 `.env`（chmod 600），仓库只提交 `.env.example`。
+
+## 2. 技术选型说明
+
+| 领域 | 选型 | 理由 |
+| --- | --- | --- |
+| Web 框架 | FastAPI 0.162 | Pydantic 校验、自动 OpenAPI 文档、原生支持 SSE/WebSocket |
+| ORM | SQLModel + SQLite | 与 Pydantic 同源；单文件库零运维，满足「设计合理+增删改查」 |
+| LLM 客户端 | httpx（AsyncClient） | 轻量，支持 `stream=True` 逐行读 SSE |
+| 流式协议 | SSE（`text/event-stream`）+ WebSocket | SSE 简单可靠（POST 流）；WebSocket 作为可选传输演示技术综合度 |
+| RAG | 自实现 TF-IDF（中文 2-gram）+ 余弦相似度 | 20 个知识块无需向量库；纯标准库、可离线运行、可解释 |
+| 语音 | 浏览器 Web Speech API（识别）+ `speechSynthesis`（朗读） | 满足「浏览器 Web Speech API 等」评分项；零依赖零费用 |
+| 图像/视频 | 视觉大模型 + 浏览器 `<canvas>` 关键帧抽取 | 不依赖服务端 ffmpeg；3 帧覆盖开头/中段/结尾 |
+| 鉴权 | HMAC-SHA256 签名 token | 无第三方库；演示 Token 鉴权加分项 |
+| 进程托管 | systemd（8003） + nginx `/agent/` 反向代理 | 与现有站点同证书同域名 |
+| 测试 | pytest + FastAPI TestClient | 不联网即可验证 8 个核心用例 |
+
+## 3. 系统架构
+
+```mermaid
+flowchart LR
+    subgraph Browser[浏览器 /agent/]
+        UI[index.html + app.js]
+        SR[Web Speech API 语音输入]
+        TTS[speechSynthesis 朗读]
+        CV[canvas 视频抽帧]
+    end
+
+    subgraph Nginx[nginx :443]
+        P[/agent/ 反向代理<br/>WebSocket Upgrade]
+    end
+
+    subgraph API[FastAPI :8003]
+        R[REST 路由 main.py]
+        AG[agent.py<br/>工具规划 + 流式回答]
+        TL[tools.py<br/>5 个 Function Calling 工具]
+        RG[rag.py<br/>TF-IDF 检索]
+        V[vision.py<br/>多模态识别]
+        SCH[scheduler.py<br/>21:00 定时任务]
+        SEC[security.py<br/>HMAC Token]
+        DB[(SQLite<br/>agent.db)]
+    end
+
+    subgraph Ext[外部服务]
+        LLM[DeepSeek LLM]
+        VLM[Ark 视觉模型]
+    end
+
+    UI --> P --> R
+    R --> AG
+    AG -->|tools 请求 / 工具结果| LLM
+    AG --> TL
+    TL --> RG
+    TL --> DB
+    R --> V --> VLM
+    R --> SEC
+    SCH --> DB
+    TTS -.朗读.-> UI
+    SR -.语音转文字.-> UI
+    CV -.3 帧 base64.-> UI
+```
+
+**请求主流程（对话）**
+
+```mermaid
+sequenceDiagram
+    participant B as 浏览器
+    participant F as FastAPI
+    participant A as agent.py
+    participant L as DeepSeek
+    participant T as tools + SQLite
+    B->>F: POST /api/chat/stream (Bearer token)
+    F->>A: run_agent_events(message, history)
+    loop 最多 4 轮
+        A->>L: chat/completions + tools
+        L-->>A: tool_calls (如 log_meal)
+        A->>T: execute_tool(...)
+        T-->>A: 结果 JSON
+        A-->>B: SSE event: tool
+    end
+    A->>L: 最后一次（stream=true）
+    L-->>A: 逐 token
+    A-->>B: SSE event: delta ×N
+    A-->>B: SSE event: done {reply, tool_calls, citations}
+```
+
+## 4. 模块划分
+
+| 文件 | 职责 | 对应规格 |
+| --- | --- | --- |
+| `agent/app/config.py` | 读取 `.env` / 环境变量 | 非功能-安全 |
+| `agent/app/models.py` | 5 张 SQLModel 表 + Pydantic 请求/响应模型 | US-02/09/10 |
+| `agent/app/db.py` | engine、session 依赖、demo 用户种子 | US-09/10 |
+| `agent/app/security.py` | `issue_token` / `verify_token` / `current_user` | US-12 |
+| `agent/app/llm.py` | `chat_once`（带 tools）与 `chat_stream`（SSE 解析） | US-01 |
+| `agent/app/rag.py` | 知识切块、TF-IDF 向量、`search` | US-04 |
+| `agent/app/tools.py` | 工具 schema、执行函数、参数解析 | US-02/03/04 |
+| `agent/app/agent.py` | 工具规划循环、事件流生成、降级回复、对话落库 | US-01/02/03/04 |
+| `agent/app/vision.py` | 食物识别、多帧视频分析、JSON 容错解析 | US-07/08 |
+| `agent/app/scheduler.py` | 21:00 循环、汇总生成（幂等） | US-09 |
+| `agent/app/main.py` | FastAPI 实例、lifespan、全部路由、静态托管 | 全部 |
+| `agent/static/*` | 前端单页（SSE/WS、语音、上传、侧栏） | US-05/06/07/08 |
+| `agent/knowledge/*.md` | 营养/中医/功法知识库（20 个检索块） | US-04 |
+| `agent/tests/test_api.py` | 8 个离线冒烟测试 | 全部核心接口 |
+
+## 5. 数据模型
+
+```mermaid
+erDiagram
+    USERS ||--o{ MEAL_LOGS : has
+    USERS ||--o{ WEIGHT_LOGS : has
+    USERS ||--o{ CHAT_LOGS : has
+    USERS ||--o{ DAILY_SUMMARIES : has
+
+    USERS {
+        int id PK
+        string username UK
+        string display_name
+        datetime created_at
+    }
+    MEAL_LOGS {
+        int id PK
+        int user_id FK
+        string food_name
+        float kcal
+        float protein_g
+        float carbs_g
+        float fat_g
+        string meal_type
+        string source
+        datetime created_at
+    }
+    WEIGHT_LOGS {
+        int id PK
+        int user_id FK
+        float weight_kg
+        string source
+        datetime created_at
+    }
+    CHAT_LOGS {
+        int id PK
+        int user_id FK
+        string role
+        string content
+        datetime created_at
+    }
+    DAILY_SUMMARIES {
+        int id PK
+        int user_id FK
+        string day
+        float kcal
+        float protein_g
+        int meals
+        string text
+        datetime created_at
+    }
+```
+
+- 时间统一存 UTC 带时区（SQLModel 要求），按「本地日」查询时用 `day_bounds()` 将本地零点换算为 UTC 区间（`tools.py`）。
+- `daily_summaries` 以 `(user_id, day)` 幂等更新。
+
+## 6. 接口定义
+
+基础路径：`https://app.zhinengzhuli.xyz/agent`（nginx 去掉 `/agent/` 前缀后转到 `127.0.0.1:8003`）。
+除 `/api/health`、`/api/auth/token` 外均需 `Authorization: Bearer <token>`。
+
+| 方法 | 路径 | 请求（Pydantic） | 成功响应 | 错误 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/health` | — | `{status, llm_configured, vision_configured, knowledge_chunks, model}` | — |
+| POST | `/api/auth/token` | `TokenRequest{username}` | `TokenResponse{token, token_type, expires_in}` | 422 |
+| GET | `/api/me` | — | `{id, username, display_name}` | 401 |
+| POST | `/api/chat` | `ChatRequest{message, history[]}` | `{reply, tool_calls[], citations[]}` | 401/422 |
+| POST | `/api/chat/stream` | 同上 | `text/event-stream`：`event: tool/citation/delta/done` | 401/422 |
+| WS | `/ws/chat?token=` | 发送 `{message, history}` | 逐条 JSON 事件（同 SSE） | 1008 关闭 |
+| GET | `/api/logs/meals?day=` | — | `MealOut[]` | 401 |
+| POST | `/api/logs/meals` | `MealCreate` | 201 `MealOut` | 401/422 |
+| DELETE | `/api/logs/meals/{id}` | — | `{ok:true}` | 401/404 |
+| GET | `/api/logs/weights` | — | `WeightOut[]` | 401 |
+| POST | `/api/logs/weights` | `WeightCreate` | 201 `WeightOut` | 401/422 |
+| GET | `/api/summary/today` | — | `TodaySummary + nightly_text` | 401 |
+| POST | `/api/summary/run` | — | `{generated, mine}` | 401 |
+| GET | `/api/knowledge/search?q=&k=` | — | `{query, hits[{source, snippet, score}]}` | 422 |
+| POST | `/api/vision/food?save=` | multipart `file`（image/*） | `VisionFoodResult` | 400/401/413/502/503 |
+| POST | `/api/vision/video` | `VisionVideoRequest{frames[1..6], question}` | `VisionVideoResult{frames, summary}` | 401/413/422/502/503 |
+
+**SSE 事件格式**
+
+```
+event: tool
+data: {"type":"tool","name":"log_meal","arguments":{...},"result":{...}}
+
+event: delta
+data: {"type":"delta","text":"已记录"}
+
+event: done
+data: {"type":"done","reply":"...","tool_calls":[...],"citations":[...]}
+```
+
+**Function Calling 工具**
+
+| 工具 | 参数（JSON Schema） | 行为 |
+| --- | --- | --- |
+| `log_meal` | `food_name*, kcal*, protein_g, carbs_g, fat_g, meal_type` | 写 `meal_logs`，返回今日汇总 |
+| `log_weight` | `weight_kg*` | 校验 20–400 后写 `weight_logs` |
+| `today_summary` | — | 聚合当日 kcal/protein/meals + 最新体重 |
+| `calculate_bmr` | `weight_kg*, height_cm*, age*, sex*, activity_level` | Mifflin-St Jeor + 活动系数 |
+| `search_knowledge` | `query*, k` | RAG top-k 片段 |
+| `web_search`（可选） | `query*` | 配置 `SEARXNG_URL` 时启用 |
+
+## 7. 智能体与 RAG 设计
+
+- **系统提示词**（`agent.py` `SYSTEM_PROMPT`）：规定必须调用工具、先检索再答专业问题、引用来源；安全边界（不诊断/不开方、热量下限、不羞辱、进食障碍转介）。
+- **规划循环**：非流式 `chat_once(tools=…)` 最多 4 轮收集 `tool_calls` → 执行 → 追加 `role=tool` 消息；无工具调用后切换 `chat_stream` 得最终回答。
+- **引用收集**：`search_knowledge` 的 hits 转成 `citation` 事件并在回答末尾呈现。
+- **RAG 索引**：`knowledge/*.md` 按 `## 标题` 切块（当前 20 块）；token = ASCII 词 + 中文单字/2-gram；TF-IDF 加权后余弦排序；`rag.search(q, k)` 返回 `{source, snippet, score}`。
+- **降级**：任一 LLM 调用抛 `LLMError` → 返回固定的可读提示（含错误摘要），不向客户端抛 500。
+
+## 8. 视觉设计
+
+| 能力 | 输入 | 处理 | 输出 |
+| --- | --- | --- | --- |
+| 食物照片 | `<input type=file accept=image/*>` → multipart | `vision.analyze_food_image`：提示词要求「仅输出 JSON」，正则容错解析 | `dish/kcal/三大营养素/confidence/advice`，前端「记录到今日饮食」按钮写库 |
+| 视频分析 | 浏览器 `<video>` + `<canvas>` 在 10%/50%/85% 时长抽 3 帧 → base64 | `vision.analyze_video_frames`：3 帧 + 文字提示一起送入多模态模型 | `{frames:[{index,mime}], summary}`（动作/场景说明 + 改进建议） |
+
+## 9. 安全设计
+
+- **密钥**：`LLM_API_KEY`、`VISION_API_KEY`、`APP_SECRET` 只在服务器 `/opt/weightmate-agent/.env`；仓库仅 `.env.example`。
+- **鉴权**：`issue_token` = `base64url({u,exp}) + "." + hex(HMAC_SHA256(secret, data))[:32]`；校验用 `hmac.compare_digest`，过期返回 401。
+- **上传**：按 `content_type` 前缀与 `MAX_UPLOAD_MB` 限制；nginx `client_max_body_size 25m`。
+- **注入**：对话不拼 SQL——全部通过 SQLModel ORM 参数绑定；工具入参经 Pydantic 类型转换与范围检查。
+- **医疗安全**：系统提示词 + 工具层（体重范围校验）双重约束；页面与回答均保留「建议就医」规则。
+
+## 10. 部署架构
+
+```mermaid
+flowchart TB
+    U[用户浏览器] -->|HTTPS 443| N[nginx<br/>app.zhinengzhuli.xyz]
+    N -->|/ → 127.0.0.1:8002| W[现有 Next.js 官网]
+    N -->|/agent/ → 127.0.0.1:8003| A[uvicorn app.main:app<br/>weightmate-agent.service]
+    A -->|sqlite| D[(/opt/weightmate-agent/agent.db)]
+    A -->|HTTPS| L[api.deepseek.com]
+    A -->|HTTPS| V[ark.cn-beijing.volces.com]
+```
+
+- 服务器：`/opt/weightmate-agent`（代码 + `venv` + `.env` + `agent.db`）
+- 进程：systemd `weightmate-agent.service`，`uvicorn app.main:app --host 127.0.0.1 --port 8003`
+- nginx：`/etc/nginx/conf.d/wm-app.conf` 新增 `location = /agent` 与 `location /agent/`（含 Upgrade 头，`proxy_buffering off`）
+- 部署文件副本：`agent/deploy/weightmate-agent.service`、`agent/deploy/nginx-agent.conf`
+
+## 11. 规格—实现一致性追踪
+
+| 规格 | 实现位置 | 自动化验证 |
+| --- | --- | --- |
+| US-01 流式对话 / 422 / 401 | `main.py` `chat_stream`、`agent.py` | `test_chat_validation_and_fallback_stream`、`test_auth_required` |
+| US-02 工具记饮食/体重 | `tools.py` `log_meal/log_weight`、`agent.py` `_plan_tools` | 端到端 curl 验证（tool 事件 + DB 查询） |
+| US-03 汇总/代谢 | `tools.py` `today_summary/calculate_bmr` | 端到端验证（`today` 数值一致） |
+| US-04 RAG + 引用 | `rag.py`、`knowledge/*.md`、`main.py /api/knowledge/search` | `test_knowledge_search` + 端到端（5 条 citation） |
+| US-05/06 语音/TTS | `static/app.js`（SpeechRecognition、speechSynthesis） | 浏览器手动验收 |
+| US-07 食物识别 | `vision.py` `analyze_food_image`、`POST /api/vision/food` | `test_vision_food_requires_configuration` + 实图调用 200 |
+| US-08 视频抽帧 | `static/app.js` `extractVideoFrames`、`POST /api/vision/video` | 服务器调用 200（返回动作分析） |
+| US-09 汇总/定时任务 | `scheduler.py` `nightly_loop` / `generate_daily_summaries` | `POST /api/summary/run` 验证 |
+| US-10 记录 CRUD | `main.py /api/logs/*` | `test_meals_crud_and_validation`、`test_weight_create` |
+| US-11 WebSocket | `main.py ws_chat` | 手动/脚本连接验证 |
+| US-12 Token | `security.py` | `test_token_and_me` |

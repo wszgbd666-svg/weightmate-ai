@@ -153,3 +153,14 @@ for the full audit, including the one environment blocker left (`next build`).
    to purchase yet (needs RevenueCat products).
 7. Food database ships with 50 verified items — a real launch needs a licensed source.
 8. No E2E or on-device tests; verification stops at the bundle boundary.
+
+---
+
+## 智能体后端（Python + FastAPI）
+
+`agent/` 是课程考核对应的 Python + FastAPI 智能体服务：大模型流式对话、Function Calling、RAG、语音输入/TTS、食物图片识别、视频关键帧分析、SQLModel 数据库、Token 鉴权、21:00 定时任务。
+
+- 在线演示：<https://app.zhinengzhuli.xyz/agent/>
+- 运行说明：`agent/README.md`
+- SDD 文档：`docs/sdd/01-spec.md`（规格说明书）、`02-design.md`（技术设计）、`03-tasks.md`（任务清单）、`04-product-analysis.md`（竞品/画像/商业模式）
+- 汇报材料：`docs/ppt/`
