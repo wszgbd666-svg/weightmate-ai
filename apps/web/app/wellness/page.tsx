@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Clock, HeartPulse, Leaf, Play } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: '中医养生功法 · WeightMate AI',
+  title: '中医养生功法',
   description:
     '八段锦、太极拳、八部金刚功，附国家体育总局标准口令版视频，配合倪海厦六经辨证的体质判断，练功有的放矢。',
 };
