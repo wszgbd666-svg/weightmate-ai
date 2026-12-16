@@ -1,0 +1,13 @@
+[Unit]
+Description=WeightMate AI Agent (FastAPI)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/weightmate-agent
+ExecStart=/opt/weightmate-agent/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8003
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
