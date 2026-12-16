@@ -208,3 +208,37 @@ export async function refreshNightlyReminder(
     // A scheduling failure must never surface to the user.
   }
 }
+
+export interface ReminderDiagnostics {
+  permission: 'granted' | 'denied' | 'undetermined';
+  /** HH:MM of the nightly schedule if one is queued, else null. */
+  nightly: string | null;
+  count: number;
+}
+
+/** Read back what the OS has actually queued — shown in Profile so "nothing happens" is debuggable. */
+export async function getReminderDiagnostics(): Promise<ReminderDiagnostics> {
+  try {
+    const [perm, scheduled] = await Promise.all([
+      Notifications.getPermissionsAsync(),
+      Notifications.getAllScheduledNotificationsAsync(),
+    ]);
+    let nightly: string | null = null;
+    for (const item of scheduled) {
+      const trig = item.trigger as { type?: string; hour?: number; minute?: number } | null;
+      if (item.identifier === NIGHTLY_REMINDER_ID || trig?.type === 'daily') {
+        if (typeof trig?.hour === 'number') {
+          nightly = `${String(trig.hour).padStart(2, '0')}:${String(trig.minute ?? 0).padStart(2, '0')}`;
+          break;
+        }
+      }
+    }
+    return {
+      permission: perm.status as ReminderDiagnostics['permission'],
+      nightly,
+      count: scheduled.length,
+    };
+  } catch {
+    return { permission: 'undetermined', nightly: null, count: 0 };
+  }
+}

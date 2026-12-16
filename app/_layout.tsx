@@ -6,8 +6,13 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppSplash } from '../src/components/AppSplash';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { configureNotificationHandler } from '../src/lib/notifications';
 import { AppProvider, useApp } from '../src/state/AppProvider';
 import { useTheme } from '../src/theme';
+
+// Foreground notifications (the 5s test, or the 21:00 summary while the app is
+// open) are suppressed unless a handler is registered at startup.
+configureNotificationHandler();
 
 // Keep the native splash up until the session resolves, so the user never sees a
 // black frame or a flash of the wrong screen before routing decides.

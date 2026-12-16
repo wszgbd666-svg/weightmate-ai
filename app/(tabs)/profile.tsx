@@ -12,7 +12,9 @@ import {
   DEFAULT_REMINDERS,
   applyReminders,
   ensurePermission,
+  getReminderDiagnostics,
   sendTestReminder,
+  type ReminderDiagnostics,
   type ReminderSettings,
 } from '../../src/lib/notifications';
 import { exportCsv } from '../../src/lib/export';
@@ -36,6 +38,7 @@ export default function ProfileScreen() {
   const [nameSaved, setNameSaved] = useState(false);
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
   const [reminderError, setReminderError] = useState<string | null>(null);
+  const [diag, setDiag] = useState<ReminderDiagnostics | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -57,6 +60,10 @@ export default function ProfileScreen() {
     nightlyBody: t('profile.nightlyReminderBody'),
   };
 
+  useEffect(() => {
+    void getReminderDiagnostics().then((d) => setDiag(d));
+  }, [reminders]);
+
   const toggleReminder = async (key: 'weigh' | 'log' | 'nightly', value: boolean) => {
     setReminderError(null);
     if (value) {
@@ -70,6 +77,7 @@ export default function ProfileScreen() {
     setReminders(next);
     await AsyncStorage.setItem(REMINDER_KEY, JSON.stringify(next));
     await applyReminders(next, reminderCopy);
+    setDiag(await getReminderDiagnostics());
   };
 
   const age = ageFromBirthDate(app.profile?.birthDate ?? null);
@@ -283,6 +291,18 @@ export default function ProfileScreen() {
         >
           <Text style={{ color: c.accent, fontSize: 13 }}>{t('profile.testReminder')}</Text>
         </Pressable>
+        {diag ? (
+          <View style={{ gap: 3, marginTop: 4 }}>
+            <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+              {`通知权限：${diag.permission === 'granted' ? '已授予' : diag.permission === 'denied' ? '被拒绝' : '未申请'} · 系统已排定 ${diag.count} 条本地提醒`}
+            </Text>
+            {reminders.nightly ? (
+              <Text style={{ color: diag.nightly ? c.textTertiary : c.warning, fontSize: 11 }}>
+                {diag.nightly ? `每晚小结已排定：每天 ${diag.nightly}` : '每晚小结尚未排定，请把开关关掉再打开一次'}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </Card>
 
       <SectionHeader title={t('profile.privacy')} />

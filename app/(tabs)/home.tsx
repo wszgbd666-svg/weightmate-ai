@@ -237,7 +237,15 @@ export default function HomeScreen() {
             </Row>
             <Text style={{ color: c.textSecondary, fontSize: 12, marginTop: 3 }}>
               {!steps.available
-                ? '未授权运动识别，或这台设备没有计步传感器'
+                ? steps.status === 'no_native'
+                  ? '步数模块未加载，请安装最新版本'
+                  : steps.status === 'no_sensor'
+                    ? '这台设备没有计步传感器'
+                    : steps.status === 'permission'
+                      ? '未授权「身体活动」权限，去系统设置开启'
+                      : steps.status === 'loading'
+                        ? '正在读取步数…'
+                        : '读取步数失败，稍后重试'
                 : steps.steps >= 8000
                   ? '已达标，今天走够了'
                   : `还差 ${(8000 - steps.steps).toLocaleString()} 步到 8,000`}
