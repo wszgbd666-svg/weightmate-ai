@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.2（2026-12-17） |
+| 文档版本 | v1.3（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md` v1.0 |
 | 代码目录 | `agent/`（Python 3.10 + FastAPI） |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -404,3 +404,34 @@ event: error    {"type":"error","message":"对话中断，请稍后重试"}   # 
 ### 13.4 测试
 
 `agent/tests` 共 59 个用例（新增 `test_sync.py` 7 个、`test_vision.py` 4 个、`test_api_extra.py` 追加 1 个）。
+
+
+---
+
+## 14. v1.3 设计变更（2026-12-17）
+
+### 14.1 鉴权策略
+
+- `TokenRequest`：`username` 增加 `pattern=^[A-Za-z0-9_.\-]+$`；新增可选 `password`（≤128，不落库、不打日志）。
+- `POST /api/auth/token`：`username == "demo"` 免密；否则查 `USER_PASSWORDS`（JSON 或 `alice=pwd` 列表，解析见 `security.parse_user_passwords`），命中则 `hmac.compare_digest` 校验口令，失败 401；未配置且 `ALLOW_FREE_SIGNUP != 1` 返回 403。
+- 配置：`ALLOW_FREE_SIGNUP`（默认 0）。测试在 `tests/conftest.py` 与 `tests/test_api.py` 中设为 1，保证离线测试可创建任意测试用户；`tests/test_auth_policy.py` 通过 monkeypatch settings 覆盖三种模式。
+
+### 14.2 CI（GitHub Actions）
+
+`ci.yml` 原有 `quality`、`build` 两个 Node job 不动；新增 `agent-tests`：`actions/setup-python@v5`（3.12，pip cache 指向 `agent/requirements.txt`）→ 安装依赖 → `compileall` → `pytest -q`。测试固定使用 `tests/test_agent.db` 且 `LLM_API_KEY=""`，无需 secrets。
+
+### 14.3 备份脚本
+
+`agent/scripts/backup_db.py`：`backup_database(db_path, out_dir, stamp=None)` 用只读 URI 打开源库 + `src.backup(dst)`；`prune_backups(out_dir, stem, keep)` 按 mtime/文件名保留最新 N 份；`main(argv)` 提供 CLI（`--db --out-dir --keep`），源库不存在返回 2。测试 `tests/test_backup.py` 验证数据可读、轮换与退出码。
+
+### 14.4 移动端分支与步数同步
+
+- GitHub 分支 `feat/mobile-1.3.2`（`8d4b7bd`）：由本地 bundle 的 4 个历史提交重写（`filter-branch --index-filter 'git rm --cached --ignore-unmatch .env'`）移除曾被跟踪的 `.env`（仅含公开的 Supabase URL/anon key，仍按规则不入库），随后追加 2 个提交：
+  - `chore(mobile): track Android native sources` —— 跟踪 `android/` 源码（`StepCounterModule.kt` `StepCounterPackage.kt` `MainApplication.kt` `AndroidManifest.xml` gradle wrapper 等），忽略 `local.properties`、`*.keystore`、`build/`、`.gradle/`、`.env`；
+  - `feat(mobile): sync today's step count to the AI agent (opt-in)` —— `src/lib/agentSync.ts`（纯函数：URL 规范化、步数边界 0–200000、60 秒节流 `shouldSyncSteps`、`fetchAgentToken` / `pushSteps`，支持注入 fetch）、`src/lib/agent.ts`（读 `EXPO_PUBLIC_AGENT_URL` / `EXPO_PUBLIC_AGENT_USERNAME`，token 缓存，异常吞掉）、`home.tsx` 在步数就绪后按节流上传、`.env.example` 增加两个可选变量、`agentSync.test.ts` 11 个用例（`tsx --test` 通过）。
+- App → 智能体链路：`PUT /api/steps`（Bearer token，`{steps, day?}`）→ `step_logs` upsert；智能体 `get_step_count` / 每日报告即可读到真实步数。
+- 生产建议：`EXPO_PUBLIC_AGENT_USERNAME` 与服务器 `USER_PASSWORDS` 配合使用，后续可改为 Supabase JWT 校验（未在本批实施）。
+
+### 14.5 测试
+
+`agent/tests` 共 66 个用例（新增 `test_auth_policy.py` 4 个、`test_backup.py` 3 个）。

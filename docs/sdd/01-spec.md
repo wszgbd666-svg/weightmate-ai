@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 项目名称 | WeightMate AI 健康管理智能体（Python + FastAPI） |
-| 文档版本 | v1.2（2026-12-17） |
+| 文档版本 | v1.3（2026-12-17） |
 | 编写日期 | 2026-12-16 |
 | 代码基线 | 分支 `feat/agent-fastapi`，目录 `agent/` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -177,6 +177,7 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 | v1.0 | 2026-12-16 | 首版；F-01~F-13 与 12 个用户故事 |
 | v1.1 | 2026-12-17 | 第二阶段第一批：工具扩展到 14 个 + 写操作确认 + 服务端记忆 + 画像/报告/运动/步数 + RAG 阈值与知识库扩充；修订 3 处与实现不符的旧表述（见 §10） |
 | v1.2 | 2026-12-17 | 第三阶段第一批：语音全链路、图片可编辑与 AI 估算标注、视频校验与结构化、历史报告面板、App Supabase 镜像同步（见 §11） |
+| v1.3 | 2026-12-17 | 第四阶段第一批：token 签发收敛（demo 免密 / 口令 / 403）、CI 增加 Python 测试 job、SQLite 在线备份脚本、最新移动端 1.3.2 推送 GitHub 并接入步数同步（见 §12） |
 
 
 ---
@@ -240,3 +241,15 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 - `MealCreate` 新增 `source`（仅允许 `web` / `vision`，默认 `web`），服务端写入 `meal_logs.source`，修复 US-07「图片保存来源应为 vision」的偏差。
 - `VisionVideoResult` 新增 `activity` `issues` `suggestions` `confidence` `disclaimer`（均有默认值，向后兼容）。
 - `POST /api/summary/run` 与前端「立即生成今日小结」按钮改为调用 `PUT /api/reports/daily/{today}` 并展示完整报告文本。
+
+
+---
+
+## 12. v1.3 变更（第四阶段第一批，2026-12-17）
+
+| 编号 | 功能 | 验收标准 |
+| --- | --- | --- |
+| F-29 | Token 签发收敛 | Given 用户名 `demo`，When `POST /api/auth/token`（无口令），Then 200 且签发 token；Given 其他用户名且 `USER_PASSWORDS` 未配置该用户，When 签发，Then 403 且提示使用 demo 或配置口令；Given `USER_PASSWORDS` 已配置 `alice`，When 未带/带错口令，Then 401；When 带对口令，Then 200；Given `username` 含空格或非法字符或长度 <2，Then 422；When `ALLOW_FREE_SIGNUP=1`（仅本地/测试），Then 任意合法用户名 200（保持原测试兼容） |
+| F-30 | CI 覆盖 Python 智能体 | `.github/workflows/ci.yml` 新增 `agent-tests` job：Ubuntu + Python 3.12 + `pip install -r agent/requirements.txt` → `python -m compileall -q app` → `python -m pytest -q`；不配置任何模型 Key、不触发部署 |
+| F-31 | 数据库在线备份与轮换 | `agent/scripts/backup_db.py --db agent.db --out-dir backups --keep 7`：用 `sqlite3.Connection.backup` 在线复制为 `agent-YYYYmmdd-HHMMSS.db`，仅保留最新 N 份；数据库不存在时退出码 2；恢复步骤写入 README |
+| F-32 | 移动端 1.3.2 上 GitHub + 步数同步 | GitHub 分支 `feat/mobile-1.3.2` 包含 App 1.3.2 完整源码（`app/` `src/` `android/` 原生模块）与 6 个提交的真实历史，不含 `.env`/`keystore`/`local.properties`；Given `EXPO_PUBLIC_AGENT_URL` 已配置，When 首页步数首次就绪，Then 调 `PUT /api/steps` 上传；之后仅当步数变化且距上次 ≥60 秒才再次上传；When 未配置或网络失败，Then 静默跳过，不影响步数卡片；Given 智能体通过 `get_step_count` 查询，Then 返回该步数 |
