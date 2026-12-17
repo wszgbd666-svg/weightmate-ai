@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.0（2026-12-16） |
+| 文档版本 | v1.1（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md`；设计 `docs/sdd/02-design.md` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai （分支 `feat/agent-fastapi` → `main`） |
 
@@ -89,3 +89,37 @@ $ ./venv/bin/python -m pytest -q
 - RAG 当前为 TF-IDF，后续可换 embedding + 向量库（如 pgvector / Chroma）；
 - WebSocket 目前每条消息返回一个 `done`，未做多会话并发隔离；
 - demo 账号共用；生产环境应接入现有 Supabase 登录并做多租户隔离。
+
+
+---
+
+## 6. v1.1 任务跟踪（第二阶段第一批，2026-12-17）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | GitHub 提交 |
+| --- | --- | --- | --- | --- | --- |
+| T2-01 | RAG 阈值 / 标题加权 / 同义词 / 低置信 + 知识库扩到 6 类 39 块 | F-20、US-19 | ✅ | `agent/app/rag.py` `agent/knowledge/{exercise,daily,safety,tcm}.md` `agent/tests/test_rag_eval.py` | `15b8714` |
+| T2-02 | 工具层重构：14 个工具 + Pydantic 参数校验 + 统一错误结构 + 幂等 | F-14、US-14/15/16 | ✅ | `agent/app/tools.py` `agent/tests/test_tools.py` | `e2019b5` |
+| T2-03 | 数据模型扩展 + 旧库幂等迁移 + 外键开启 | F-22 | ✅ | `agent/app/models.py` `agent/app/migrate.py` `agent/app/db.py` `agent/tests/test_migration.py` | `e2019b5` |
+| T2-04 | 每日报告结构化 + 种子/调度器按用户作用域 + 启动补跑 | F-19、US-17 | ✅ | `agent/app/analysis.py` `agent/app/scheduler.py` | `e2019b5` |
+| T2-05 | 确认令牌 + 写操作两段式确认 + 实时工具/引用事件 | F-15、US-13 | ✅ | `agent/app/security.py` `agent/app/agent.py` `agent/tests/test_agent_loop.py` | `e2019b5` `4cf0729` |
+| T2-06 | 服务端会话记忆 + 上下文注入 + 长期偏好 | F-16、F-17、US-18 | ✅ | `agent/app/memory.py` `agent/app/agent.py` `agent/tests/test_memory.py` | `4cf0729` |
+| T2-07 | 接口补全（确认/历史/画像/记忆/PATCH/DELETE/运动/步数/报告）+ 知识检索加鉴权 + summary/run 作用域 | F-17/18/19/21、US-20 | ✅ | `agent/app/main.py` `agent/tests/test_api_extra.py` `agent/tests/test_api.py` | `4cf0729` |
+| T2-08 | 演示前端：确认卡片、工具 ✓/✗、工具标签补全 | F-15 | ✅ | `agent/static/app.js` `agent/static/style.css` `agent/static/index.html` | `4cf0729` |
+| T2-09 | 文档同步：agent README、SDD 01/02/03 更新到 v1.1 | T-12 | ✅ | `agent/README.md` `docs/sdd/*` | 本次 docs 提交 |
+
+### 6.1 验证记录（本地，2026-12-17）
+
+```
+$ cd agent && python -m pytest -q
+47 passed, 1 warning in 2.56s
+```
+
+- 覆盖：原有 8 个冒烟测试（`test_api.py`，其中知识检索改为带 Bearer 并断言匿名 401）+ 工具 13 + agent 循环 9 + 记忆 4 + REST 补充 9 + 迁移 1 + RAG 评测 3。
+- 本地 uvicorn 冒烟：`/api/health` 返回 `knowledge_chunks:39, version:"1.1.0"`；`/api/profile` 返回种子画像；`/api/logs/meals` 返回带 `eaten_at/confirmed` 字段。
+
+### 6.2 本批未完成（进入下一批 / 第三阶段）
+
+- 真实线上 LLM 工具链路回归（需在生产 `.env` 下执行演示脚本）。
+- App 同步（Supabase 数据层适配、步数上传、APK 重打）— 见用户确认后的 D2 方案。
+- 语音链路完善（自动发送、失败提示、停止朗读）、图片结果可编辑与 `AI 估算` 标注、视频校验/结构化/落库 — 第三阶段。
+- `demo` 免密 token 收敛（D5）、Python CI job、移动端 1.3.2 推送 GitHub（第四阶段）。

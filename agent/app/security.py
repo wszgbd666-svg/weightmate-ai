@@ -1,4 +1,4 @@
-"""Minimal HMAC-signed bearer tokens (no external JWT dependency)."""
+"""HMAC-signed bearer tokens and confirmation tokens (no external JWT dependency)."""
 from __future__ import annotations
 
 import base64
@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import time
+from typing import Any
 
 from fastapi import Depends, Header, HTTPException
 from sqlmodel import Session
@@ -15,31 +16,71 @@ from .db import get_or_create_user, get_session
 from .models import User
 
 
-def _sign(data: str) -> str:
-    return hmac.new(settings.app_secret.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+def _b64encode(data: dict[str, Any]) -> str:
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _b64decode(data: str) -> dict[str, Any] | None:
+    try:
+        padded = data + "=" * (-len(data) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+    except (ValueError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _mac(data: str, domain: str = "") -> str:
+    return hmac.new(
+        settings.app_secret.encode("utf-8"),
+        f"{domain}{data}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
 
 
 def issue_token(username: str) -> str:
     payload = {"u": username, "exp": int(time.time()) + settings.token_ttl_seconds}
-    data = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
-    return f"{data}.{_sign(data)}"
+    data = _b64encode(payload)
+    return f"{data}.{_mac(data)}"
 
 
 def verify_token(token: str) -> str | None:
     if "." not in token:
         return None
     data, _, signature = token.rpartition(".")
-    if not hmac.compare_digest(signature, _sign(data)):
+    if not hmac.compare_digest(signature, _mac(data)):
         return None
-    try:
-        padded = data + "=" * (-len(data) % 4)
-        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
-    except (ValueError, json.JSONDecodeError):
+    payload = _b64decode(data)
+    if not payload:
         return None
     if int(payload.get("exp", 0)) < time.time():
         return None
     username = payload.get("u")
     return str(username) if username else None
+
+
+def issue_confirm_token(payload: dict[str, Any], ttl_seconds: int = 300) -> str:
+    """Sign a pending write action so it can run only after the user approves."""
+    body = dict(payload)
+    body["exp"] = int(time.time()) + ttl_seconds
+    body["typ"] = "confirm"
+    data = _b64encode(body)
+    return f"c.{data}.{_mac(data, 'confirm:')}"
+
+
+def verify_confirm_token(token: str) -> dict[str, Any] | None:
+    parts = token.split(".")
+    if len(parts) != 3 or parts[0] != "c":
+        return None
+    _, data, signature = parts
+    if not hmac.compare_digest(signature, _mac(data, "confirm:")):
+        return None
+    payload = _b64decode(data)
+    if not payload or payload.get("typ") != "confirm":
+        return None
+    if int(payload.get("exp", 0)) < time.time():
+        return None
+    return payload
 
 
 def current_user(

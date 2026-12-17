@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 项目名称 | WeightMate AI 健康管理智能体（Python + FastAPI） |
-| 文档版本 | v1.0 |
+| 文档版本 | v1.1（2026-12-17） |
 | 编写日期 | 2026-12-16 |
 | 代码基线 | 分支 `feat/agent-fastapi`，目录 `agent/` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -175,3 +175,45 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
 | v1.0 | 2026-12-16 | 首版；F-01~F-13 与 12 个用户故事 |
+| v1.1 | 2026-12-17 | 第二阶段第一批：工具扩展到 14 个 + 写操作确认 + 服务端记忆 + 画像/报告/运动/步数 + RAG 阈值与知识库扩充；修订 3 处与实现不符的旧表述（见 §10） |
+
+
+---
+
+## 10. v1.1 变更（第二阶段第一批，2026-12-17）
+
+> 代码提交：`15b8714`（RAG）、`e2019b5`（工具与数据模型）、`4cf0729`（确认 / 实时事件 / 记忆 / 接口）。
+
+### 10.1 新增/调整功能
+
+| 编号 | 功能 | 优先级 | 对应模块 |
+| --- | --- | --- | --- |
+| F-14 | 工具集扩展：`get_user_profile` `update_user_profile` `get_weight_history` `get_meal_history` `analyze_daily_calories` `add_exercise_record` `get_step_count` `generate_daily_summary` `remember_preference`（合计 14 个 + 可选 `web_search`） | P0 | `app/tools.py` |
+| F-15 | 写操作确认：记录类工具先出确认卡片，`POST /api/chat/confirm` 确认后才写库 | P0 | `app/agent.py` `app/security.py` `static/app.js` |
+| F-16 | 服务端会话记忆：`chat_logs.session_id`、最近 8 轮入库/回灌、`GET/DELETE /api/chat/history` | P0 | `app/memory.py` |
+| F-17 | 用户画像与长期偏好：`user_profiles` `user_memories`，`GET/PUT /api/profile`、`GET/POST/DELETE /api/memories` | P0 | `app/models.py` `app/main.py` |
+| F-18 | 运动 / 步数：`exercise_logs` `step_logs`，`/api/logs/exercises`、`/api/steps` | P1 | `app/models.py` `app/main.py` |
+| F-19 | 结构化每日报告：`payload_json` + 缺失项 + 次日建议；`/api/reports/daily`；`/api/summary/run` 仅作用于当前用户；启动时补跑 | P1 | `app/analysis.py` `app/scheduler.py` |
+| F-20 | RAG v1.1：最低分阈值 0.08、低置信标记、标题加权、同义词、知识库 6 类 39 块 | P0 | `app/rag.py` `knowledge/*.md` |
+| F-21 | 统一异常与校验：422/500 JSON 结构、SSE `error` 事件、WebSocket 单轮失败不中断 | P1 | `app/main.py` `app/agent.py` |
+| F-22 | 旧库幂等增量迁移（只加列/表/索引，保留旧数据） | P0 | `app/migrate.py` |
+
+### 10.2 新增/修订验收标准
+
+- **US-13 确认后写入**：Given 已鉴权、模型调用 `log_meal`，When 服务端生成确认令牌，Then SSE 出现 `event: confirm` 且数据库尚无新记录；When 用户 `POST /api/chat/confirm {approve:true}`，Then 返回 `ok:true` 且写入 1 条 `meal_logs`；When 同一令牌重复提交，Then `deduplicated:true` 且不新增行；When `approve:false`，Then 不写库；When 其他用户提交该令牌，Then 403；When 令牌被篡改或超过 5 分钟，Then 400。
+- **US-14 参数校验**：Given `log_meal` 的 `kcal=-1` / `6000` / 缺省 / `food_name` 为空白 / `meal_type=brunch`，Then `execute_tool` 返回 `error_code=invalid_arguments` 且不写库；`calculate_bmr` 拒绝负体重、身高 60、年龄 300、性别 other；`log_weight` 拒绝 5 kg 与 401 kg。
+- **US-15 历史查询**：Given 用户近 7 天有 3 条体重记录，When 问「我最近一周体重下降了吗」，Then 必须调用 `get_weight_history`，返回 `count/first_kg/latest_kg/change_kg/min_kg/max_kg/avg_7d_kg`；无记录时返回 `count=0` 与「没有体重记录」说明，不得编造趋势。
+- **US-16 运动 / 步数**：Given 未提供 `kcal_burned`，When 调用 `add_exercise_record`，Then 按 `MET × 体重（无体重按 60 kg） × 时长` 估算并置 `kcal_estimated=true`；Given 无步数记录，When 调用 `get_step_count`，Then `steps=null` 且提示不得猜测。
+- **US-17 每日报告**：Given 用户当天只有 1 条饮食记录，When 调用 `generate_daily_summary`，Then 返回结构化 `payload`（intake/exercise/steps/weight/target/missing），`missing` 含「运动记录、步数」；同一天重复调用只保留 1 行 `daily_summaries`。
+- **US-18 服务端记忆**：Given 同一用户同一 `session_id` 发送两轮消息，When 再次 `GET /api/chat/history?session_id=`，Then 返回 4 条消息；When 另一用户或另一会话查询，Then 为空。
+- **US-19 RAG 阈值**：Given 查询与知识库无关（如「量子纠缠与相对论」），Then 命中分数 < 0.14 时 `low_confidence=true`，提示模型不得编造来源；18 条评测查询 Top-1 相关率 ≥ 85%。
+- **US-20 知识检索鉴权（修订 US「接口鉴权」）**：`GET /api/knowledge/search` 无 Bearer → 401（原设计称公开可访问，v1.1 改为受保护，与 §6 一致）。
+
+### 10.3 与旧版表述的差异（以本节为准）
+
+| 旧表述 | v1.1 实际 |
+| --- | --- |
+| `GET /api/knowledge/search` 公开 | 需要 Bearer |
+| `POST /api/summary/run` 为所有用户生成 | 只为当前用户生成并返回 `{generated:1, mine}` |
+| `POST /api/chat` 响应 `{reply,tool_calls,citations}` | 新增 `pending`（挂起确认列表），`tool_calls[].pending=true` 表示等待用户确认 |
+| 前端点「记录到今日饮食」直接写 `meal_logs` | 仍走 `POST /api/logs/meals`（`source=web`）；`source=vision` 的修正列入第三阶段（T3-2） |

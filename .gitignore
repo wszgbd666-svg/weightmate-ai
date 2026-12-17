@@ -88,6 +88,7 @@ websrc.tar.gz
 # python agent
 agent/.env
 agent/*.db
+agent/tests/*.db
 agent/**/__pycache__/
 agent/.pytest_cache/
 agent/venv/
