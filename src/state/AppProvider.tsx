@@ -15,6 +15,7 @@ import type {
 } from '@weightmate/shared';
 import { sortRecordsDesc } from '@weightmate/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -25,6 +26,8 @@ import React, {
   useState,
 } from 'react';
 import { createRepository } from '../data';
+import { addSyncTombstone, syncHealthData, type SyncResult } from '../lib/agentDataSync';
+import { logoutAgentAccount } from '../lib/agent';
 import { registerPushToken } from '../lib/push';
 import { getAuthService, type AuthMode, type AuthService } from '../data/auth';
 import {
@@ -98,6 +101,9 @@ interface AppContextValue extends Snapshot {
   preferences: UserPreferences;
   savePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   refresh: () => Promise<void>;
+  /** Two-way sync with the agent account (food / weight / exercise / profile / goal). */
+  syncNow: () => Promise<SyncResult>;
+  lastSyncAt: string | null;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -133,6 +139,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const queueRef = useRef<OfflineQueue | null>(null);
   const [fallbackLanguage] = useState<Language>(() => detectLanguage());
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncingRef = useRef(false);
+
+  const syncWithRepo = useCallback(async (repo: HealthRepository): Promise<SyncResult> => {
+    if (syncingRef.current) return { ok: false, skipped: true };
+    syncingRef.current = true;
+    try {
+      const result = await syncHealthData(repo);
+      if (result.ok) {
+        const next = await loadSnapshot(repo);
+        setSnapshot(next);
+        if (next.profile?.heightCm) setPhase('ready');
+        setLastSyncAt(new Date().toISOString());
+      }
+      return result;
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : 'sync_failed' };
+    } finally {
+      syncingRef.current = false;
+    }
+  }, []);
+
+  const scheduleSync = useCallback(
+    (delay = 1500) => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(() => {
+        syncTimerRef.current = null;
+        const repo = repoRef.current;
+        if (repo) void syncWithRepo(repo);
+      }, delay);
+    },
+    [syncWithRepo],
+  );
+
+  const syncNow = useCallback(async (): Promise<SyncResult> => {
+    const repo = repoRef.current;
+    if (!repo) return { ok: false, error: 'not_signed_in' };
+    return syncWithRepo(repo);
+  }, [syncWithRepo]);
 
   const attach = useCallback(async (userId: string) => {
     const repo = createRepository(userId);
@@ -158,7 +204,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const next = await loadSnapshot(repo);
     setSnapshot(next);
     setPhase(next.profile?.heightCm ? 'ready' : 'onboarding');
-  }, []);
+    void syncWithRepo(repo);
+  }, [syncWithRepo]);
 
   const bootstrap = useCallback(async () => {
     try {
@@ -177,6 +224,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && repoRef.current) scheduleSync(600);
+    });
+    return () => {
+      sub.remove();
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [scheduleSync]);
 
   const withBusy = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setBusy(true);
@@ -248,6 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await logoutAgentAccount();
     await auth.signOut();
     repoRef.current = null;
     setSnapshot(EMPTY);
@@ -256,6 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAccount = useCallback(async () => {
     await withBusy(async () => {
+      await logoutAgentAccount();
       await auth.deleteAccount();
       repoRef.current = null;
       setSnapshot(EMPTY);
@@ -269,9 +328,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const profile = await requireRepo().saveProfile(patch);
         setSnapshot((s) => ({ ...s, profile }));
         if (profile.heightCm) setPhase('ready');
+        scheduleSync();
         return profile;
       }),
-    [withBusy],
+    [withBusy, scheduleSync],
   );
 
   const saveGoal = useCallback(
@@ -279,9 +339,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       withBusy(async () => {
         const goal = await requireRepo().saveGoal(input);
         setSnapshot((s) => ({ ...s, goal }));
+        scheduleSync();
         return goal;
       }),
-    [withBusy],
+    [withBusy, scheduleSync],
   );
 
   const addRecord = useCallback(
@@ -298,6 +359,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 [kind]: sortRecordsDesc(kind, [row, ...s[kind]] as EntityMap[K][]),
               }) as Snapshot,
           );
+          scheduleSync();
           return row;
         } catch (e) {
           // Only transport failures are queued — see offlineQueue.ts.
@@ -349,6 +411,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 ),
               }) as Snapshot,
           );
+          scheduleSync();
         } catch (e) {
           if (!isTransientError(e) || !queueRef.current) throw e;
           await queueRef.current.enqueue({
@@ -406,6 +469,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const removeRecord = useCallback(
     (kind: EntityKind, id: string) =>
       withBusy(async () => {
+        if (kind === 'food' || kind === 'weight' || kind === 'exercise') {
+          await addSyncTombstone(kind, id);
+        }
         await requireRepo().remove(kind, id);
         setSnapshot(
           (s) =>
@@ -414,8 +480,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               [kind]: (s[kind] as Array<{ id: string }>).filter((r) => r.id !== id),
             }) as Snapshot,
         );
+        scheduleSync(500);
       }),
-    [withBusy],
+    [withBusy, scheduleSync],
   );
 
   const refresh = useCallback(async () => {
@@ -490,6 +557,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       preferences,
       savePreferences,
       refresh,
+      syncNow,
+      lastSyncAt,
     }),
     [
       snapshot,
@@ -521,6 +590,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       preferences,
       savePreferences,
       refresh,
+      syncNow,
+      lastSyncAt,
     ],
   );
 

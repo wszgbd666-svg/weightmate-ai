@@ -79,8 +79,10 @@ export async function loginAgentAccount(rawUsername: string, password: string): 
   const baseUrl = resolveBaseUrl();
   if (!baseUrl) return { ok: false, error: '未配置智能体服务地址' };
   const username = rawUsername.trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    return { ok: false, error: '用户名需为 3–20 位字母、数字或下划线' };
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) && username.length <= 64;
+  const isLegacyName = /^[a-z0-9_]{3,20}$/.test(username);
+  if (!isEmail && !isLegacyName) {
+    return { ok: false, error: '请输入有效邮箱，例如 name@example.com' };
   }
   if (!password) return { ok: false, error: '请输入密码' };
   try {
@@ -129,6 +131,15 @@ async function resolveToken(config: AgentConfig): Promise<string | null> {
   const ttlMs = issued.expiresIn > 0 ? issued.expiresIn * 1000 : 7 * 24 * 3600 * 1000;
   cached = { key, token: issued.token, expiresAt: now + Math.max(60_000, ttlMs - 60_000) };
   return issued.token;
+}
+
+/** Auth header helper for other agent calls (data sync); null when no account/token. */
+export async function getAgentAuth(): Promise<{ baseUrl: string; token: string } | null> {
+  const config = await getEffectiveConfig();
+  if (!config) return null;
+  const token = await resolveToken(config);
+  if (!token) return null;
+  return { baseUrl: config.baseUrl, token };
 }
 
 /** Best-effort upload of today's step count so the agent can answer "我今天走了多少步". */

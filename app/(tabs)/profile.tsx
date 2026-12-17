@@ -51,6 +51,8 @@ export default function ProfileScreen() {
   const [agentPass, setAgentPass] = useState('');
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentErr, setAgentErr] = useState<string | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const agentConfigured = getAgentConfig() !== null;
 
   useEffect(() => {
@@ -112,8 +114,26 @@ export default function ProfileScreen() {
         displayName: result.displayName,
       });
       setAgentPass('');
+      void app.syncNow();
     } finally {
       setAgentBusy(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setSyncMsg(null);
+    setSyncBusy(true);
+    try {
+      const result = await app.syncNow();
+      if (result.ok) {
+        setSyncMsg(`同步完成：本机 ${result.pushed ?? 0} 条已上传，拉取更新 ${result.pulled ?? 0} 条`);
+      } else if (result.skipped) {
+        setSyncMsg('请先登录同步账号');
+      } else {
+        setSyncMsg(result.error ?? '同步失败，请稍后重试');
+      }
+    } finally {
+      setSyncBusy(false);
     }
   };
 
@@ -353,36 +373,55 @@ export default function ProfileScreen() {
       <SectionHeader title="账号与云同步" />
       <Card>
         <Text style={{ color: c.textSecondary, fontSize: 12, lineHeight: 17 }}>
-          登录与网页版相同的账号后，本机步数会同步到你的账号；网页端 app.zhinengzhuli.xyz/agent/ 看到的是同一份数据。
+          用与网页端相同的邮箱和密码登录后，手机上的饮食、体重、运动、步数会同步到你的账号，网页端 app.zhinengzhuli.xyz/agent/ 的记录也会拉取回手机；两边看到的是同一份数据。
         </Text>
         {!agentConfigured ? (
           <Text style={{ color: c.warning, fontSize: 12, marginTop: spacing.sm }}>
             未配置智能体服务地址，暂不可同步。
           </Text>
         ) : agentAccount ? (
-          <Row style={{ marginTop: spacing.md }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: c.textTertiary, fontSize: 11 }}>已登录同步账号</Text>
-              <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
-                {agentAccount.displayName || agentAccount.username}
-              </Text>
-              <Text style={{ color: c.textTertiary, fontSize: 11 }}>
-                @{agentAccount.username} · 步数自动同步
-              </Text>
+          <>
+            <Row style={{ marginTop: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.textTertiary, fontSize: 11 }}>已登录同步账号</Text>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
+                  {agentAccount.displayName || agentAccount.username}
+                </Text>
+                <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+                  @{agentAccount.username} · 饮食·体重·运动·步数 双向同步
+                </Text>
+              </View>
+              <Button label="退出同步" variant="secondary" full={false} onPress={() => void handleAgentLogout()} />
+            </Row>
+            <View style={{ marginTop: spacing.md }}>
+              <Button
+                label={syncBusy ? '同步中…' : '立即同步'}
+                variant="secondary"
+                loading={syncBusy}
+                onPress={() => void handleSyncNow()}
+              />
             </View>
-            <Button label="退出同步" variant="secondary" full={false} onPress={() => void handleAgentLogout()} />
-          </Row>
+            {syncMsg ? (
+              <Text style={{ color: c.textSecondary, fontSize: 11.5, marginTop: spacing.xs }}>{syncMsg}</Text>
+            ) : null}
+            {app.lastSyncAt ? (
+              <Text style={{ color: c.textTertiary, fontSize: 11, marginTop: spacing.xs }}>
+                上次同步：{new Date(app.lastSyncAt).toLocaleString()}
+              </Text>
+            ) : null}
+          </>
         ) : (
           <>
             <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
               <TextField
-                label="用户名"
+                label="邮箱"
                 value={agentUser}
                 onChangeText={setAgentUser}
-                placeholder="与网页端相同的用户名"
+                placeholder="与网页端相同的邮箱，如 name@example.com"
+                keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                maxLength={20}
+                maxLength={64}
               />
               <TextField
                 label="密码"
