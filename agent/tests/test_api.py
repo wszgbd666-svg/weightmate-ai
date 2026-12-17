@@ -81,7 +81,10 @@ def test_weight_create():
 
 def test_knowledge_search():
     with TestClient(app) as client:
-        resp = client.get("/api/knowledge/search", params={"q": "八段锦 动作要点"})
+        # knowledge search is a protected endpoint (it was public before v1.1)
+        assert client.get("/api/knowledge/search", params={"q": "八段锦"}).status_code == 401
+        headers = _auth_headers(client)
+        resp = client.get("/api/knowledge/search", params={"q": "八段锦 动作要点"}, headers=headers)
         assert resp.status_code == 200
         hits = resp.json()["hits"]
         assert hits and any("八段锦" in h["snippet"] or "八段锦" in h["source"] for h in hits)

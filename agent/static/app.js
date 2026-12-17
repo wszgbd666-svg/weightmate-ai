@@ -42,6 +42,15 @@
     calculate_bmr: '计算代谢',
     search_knowledge: '知识库检索',
     web_search: '联网搜索',
+    get_user_profile: '查询资料',
+    update_user_profile: '更新资料',
+    get_weight_history: '体重趋势',
+    get_meal_history: '饮食记录',
+    analyze_daily_calories: '热量分析',
+    add_exercise_record: '记录运动',
+    get_step_count: '步数',
+    generate_daily_summary: '每日总结',
+    remember_preference: '记住偏好',
   };
 
   // ------------------------------------------------------------------ utils
@@ -106,11 +115,71 @@
     return { div, text, meta };
   }
 
-  function setBubbleTool(bubble, name) {
+  function setBubbleTool(bubble, evt) {
+    const name = evt.name || '';
+    const ok = evt.ok !== false;
     const chip = document.createElement('span');
-    chip.className = 'tool-chip';
-    chip.textContent = `🔧 ${TOOL_LABEL[name] || name} ✓`;
+    chip.className = ok ? 'tool-chip' : 'tool-chip tool-chip-fail';
+    chip.textContent = `🔧 ${TOOL_LABEL[name] || name} ${ok ? '✓' : '✗'}`;
+    if (!ok) {
+      const err = (evt.result && (evt.result.error || evt.result.message)) || '执行失败';
+      chip.title = err;
+    }
     bubble.meta.appendChild(chip);
+    scrollToBottom();
+  }
+
+  function renderConfirm(bubble, evt) {
+    if (!bubble.confirmBox) {
+      bubble.confirmBox = document.createElement('div');
+      bubble.confirmBox.className = 'confirm-card';
+      bubble.div.appendChild(bubble.confirmBox);
+    }
+    const card = bubble.confirmBox;
+    card.innerHTML = '';
+    const title = document.createElement('div');
+    title.className = 'confirm-title';
+    title.textContent = `请确认：${TOOL_LABEL[evt.tool] || evt.tool}`;
+    const text = document.createElement('div');
+    text.className = 'confirm-text';
+    text.textContent = evt.preview || JSON.stringify(evt.arguments || {});
+    const row = document.createElement('div');
+    row.className = 'confirm-actions';
+    const okBtn = document.createElement('button');
+    okBtn.className = 'small-btn confirm-ok';
+    okBtn.textContent = '确认';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'small-btn confirm-cancel';
+    cancelBtn.textContent = '取消';
+    row.appendChild(okBtn);
+    row.appendChild(cancelBtn);
+    card.appendChild(title);
+    card.appendChild(text);
+    card.appendChild(row);
+
+    const settle = async (approve) => {
+      okBtn.disabled = true;
+      cancelBtn.disabled = true;
+      try {
+        const resp = await api('api/chat/confirm', { method: 'POST', json: { token: evt.token, approve } });
+        const data = await resp.json();
+        card.remove();
+        bubble.confirmBox = null;
+        const note = addBotBubble();
+        note.text.classList.remove('typing');
+        note.text.textContent = data.message || (approve ? '已确认。' : '已取消。');
+        if (data.ok && approve) await loadSummary();
+      } catch (e) {
+        okBtn.disabled = false;
+        cancelBtn.disabled = false;
+        const errLine = document.createElement('div');
+        errLine.className = 'confirm-error';
+        errLine.textContent = `操作失败：${e.message}`;
+        card.appendChild(errLine);
+      }
+    };
+    cancelBtn.onclick = () => void settle(false);
+    okBtn.onclick = () => void settle(true);
     scrollToBottom();
   }
 
@@ -158,7 +227,9 @@
     const handleEvent = (evt) => {
       if (!evt || !evt.type) return;
       if (evt.type === 'tool') {
-        setBubbleTool(bubble, evt.name);
+        setBubbleTool(bubble, evt);
+      } else if (evt.type === 'confirm') {
+        renderConfirm(bubble, evt);
       } else if (evt.type === 'citation') {
         setBubbleCitation(bubble, evt);
       } else if (evt.type === 'delta') {
@@ -508,7 +579,7 @@
     // Greeting bubble
     const hello = document.createElement('div');
     hello.className = 'msg bot';
-    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」让我用工具记录；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点 📷 上传食物照片、点 🎬 上传练功视频做关键帧分析；\n· 点 🎤 用语音提问，开启「语音播报」后我会读给你听。</div>';
+    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」，我会给出确认卡片，点「确认」后才写入记录；\n· 问我「最近一周体重降了吗」或「今天热量够不够」，我会查真实数据再回答；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点 📷 上传食物照片、点 🎬 上传练功视频做关键帧分析；\n· 点 🎤 用语音提问，开启「语音播报」后我会读给你听。</div>';
     els.messages.appendChild(hello);
 
     await loadSummary();

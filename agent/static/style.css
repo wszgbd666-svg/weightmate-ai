@@ -113,3 +113,12 @@ select {
 .tips b { color: var(--ink); }
 
 .small-btn { border: 1px solid var(--brand); background: var(--brand); color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+
+/* confirmation card + failed tool chip (v1.1) */
+.tool-chip-fail { background: #fdecec; color: #b42318; border-color: #f6c7c3; }
+.confirm-card { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #f6fbf8; border: 1px solid #cde8d8; }
+.confirm-title { font-size: 12px; font-weight: 700; color: #1f6f4a; margin-bottom: 4px; }
+.confirm-text { font-size: 13px; color: #1f2933; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 8px; margin-top: 8px; }
+.confirm-cancel { background: #fff; color: #52606d; border: 1px solid #cbd2d9; }
+.confirm-error { margin-top: 6px; font-size: 12px; color: #b42318; }
