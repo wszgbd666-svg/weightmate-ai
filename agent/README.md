@@ -23,7 +23,7 @@
 | 每日报告 | `generate_daily_summary` 工具与 `PUT /api/reports/daily/{day}`：饮食、运动、步数、体重、目标完成度、缺失项、次日建议（模板化，基于真实数据）；每天 21:00 由 `scheduler.py` 生成，启动时补跑漏掉的当天报告 |
 | App 同步 | 可选：配置 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` 后，智能体确认写入的饮食/体重/运动/资料/目标会以 `service_role` 镜像到 App 的 Supabase 表（`food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`），失败只记日志不影响主流程；未配置时完全关闭 |
 | 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
-| 鉴权（v1.3 收敛） | `POST /api/auth/token` 签发 HMAC-SHA256 Bearer token：**`demo` 演示账号免密**；其他用户名必须在 `USER_PASSWORDS` 中配置口令（缺失/错误 401，未配置 403）；`ALLOW_FREE_SIGNUP=1` 仅用于本地/测试恢复旧行为。除 `/api/health`、`/api/auth/token`、`/`、`/static/*` 外均需 Bearer |
+| 鉴权与账号（v1.5） | `POST /api/auth/register`（用户名 3–20 位字母数字下划线、密码≥6）与 `POST /api/auth/login` 签发 HMAC-SHA256 Bearer token，密码以 PBKDF2-SHA256 加盐存储（`users.password_hash`）；`POST /api/auth/token` 兼容旧流程：注册用户须带密码，`demo` 为免密访客账号，`USER_PASSWORDS` 仍可配静态账号，`ALLOW_FREE_SIGNUP=1` 仅本地/测试用。除 `/api/health`、`/api/auth/*`、`/`、`/static/*` 外均需 Bearer |
 | 异常处理 | 统一 422/500 JSON；SSE 生成器异常发 `event: error`；工具异常不泄漏内部信息；WebSocket 单轮失败不断开 |
 | 前端 | `static/` 单页：聊天（SSE/WS）、确认卡片、工具 ✓/✗ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总、历史报告面板（近 7 天，可展开全文）、服务端会话恢复与「新会话」 |
 
