@@ -1,4 +1,10 @@
-"""Nightly scheduled job: generate and store a one-paragraph daily summary per user."""
+"""Nightly scheduled job: build and store a structured daily report per user.
+
+The report is generated from real database rows only (see `analysis.py`).
+Each run upserts by (user_id, day), so re-running never duplicates a row. If the
+process was down at the scheduled time, `run_missed_summary_if_needed` catches
+up once on the next start.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -7,44 +13,25 @@ from datetime import datetime, timedelta
 
 from sqlmodel import Session, select
 
+from .analysis import build_daily_report, save_daily_report
 from .config import settings
 from .db import engine
 from .models import DailySummary, User
-from .tools import today_summary
 
 logger = logging.getLogger("weightmate.scheduler")
 
 
-def _summary_text(s: dict) -> str:
-    if s["meals"] == 0:
-        return "今天还没有记录饮食。明天花 30 秒补一条早餐，就能看到趋势。"
-    return (
-        f"今天共记录 {s['meals']} 餐、约 {round(s['kcal'])} kcal，蛋白质 {round(s['protein_g'])} g。"
-        f"保持这个节奏，明天注意蛋白质和蔬菜的搭配。"
-    )
-
-
-def generate_daily_summaries() -> list[dict]:
-    """Create/update today's DailySummary row for every user. Returns the rows."""
+def generate_daily_summaries(user_id: int | None = None) -> list[dict]:
+    """Create/update today's DailySummary for one user (or every user)."""
     created: list[dict] = []
     with Session(engine) as session:
-        users = session.exec(select(User)).all()
+        query = select(User)
+        if user_id is not None:
+            query = query.where(User.id == user_id)
+        users = session.exec(query).all()
         for user in users:
-            stats = today_summary(session, user.id)
-            row = session.exec(
-                select(DailySummary).where(
-                    DailySummary.user_id == user.id, DailySummary.day == stats["day"]
-                )
-            ).first()
-            if row is None:
-                row = DailySummary(user_id=user.id, day=stats["day"])
-            row.kcal = stats["kcal"]
-            row.protein_g = stats["protein_g"]
-            row.meals = stats["meals"]
-            row.text = _summary_text(stats)
-            session.add(row)
-            session.commit()
-            session.refresh(row)
+            report = build_daily_report(session, user.id)
+            row = save_daily_report(session, user.id, report)
             created.append(
                 {
                     "user_id": user.id,
@@ -54,9 +41,31 @@ def generate_daily_summaries() -> list[dict]:
                     "protein_g": row.protein_g,
                     "meals": row.meals,
                     "text": row.text,
+                    "missing": report["missing"],
                 }
             )
     return created
+
+
+def run_missed_summary_if_needed() -> int:
+    """On startup, generate today's report for users who don't have one yet, if the time has passed."""
+    now = datetime.now()
+    scheduled = now.replace(hour=settings.nightly_hour, minute=settings.nightly_minute, second=0, microsecond=0)
+    if now < scheduled:
+        return 0
+    count = 0
+    with Session(engine) as session:
+        for user in session.exec(select(User)).all():
+            report = build_daily_report(session, user.id)
+            existing = session.exec(
+                select(DailySummary).where(DailySummary.user_id == user.id, DailySummary.day == report["day"])
+            ).first()
+            if existing is None:
+                save_daily_report(session, user.id, report)
+                count += 1
+    if count:
+        logger.info("catch-up summary generated for %d users", count)
+    return count
 
 
 async def nightly_loop() -> None:
@@ -68,9 +77,10 @@ async def nightly_loop() -> None:
         )
         if target <= now:
             target += timedelta(days=1)
-        await asyncio.sleep((target - now).total_seconds())
+        await asyncio.sleep(max(1.0, (target - now).total_seconds()))
         try:
             rows = generate_daily_summaries()
             logger.info("nightly summary generated for %d users", len(rows))
         except Exception:  # noqa: BLE001 - keep the loop alive
             logger.exception("nightly summary job failed")
+        await asyncio.sleep(1)
