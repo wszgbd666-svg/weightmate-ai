@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 项目名称 | WeightMate AI 健康管理智能体（Python + FastAPI） |
-| 文档版本 | v1.1（2026-12-17） |
+| 文档版本 | v1.2（2026-12-17） |
 | 编写日期 | 2026-12-16 |
 | 代码基线 | 分支 `feat/agent-fastapi`，目录 `agent/` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -176,6 +176,7 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 | --- | --- | --- |
 | v1.0 | 2026-12-16 | 首版；F-01~F-13 与 12 个用户故事 |
 | v1.1 | 2026-12-17 | 第二阶段第一批：工具扩展到 14 个 + 写操作确认 + 服务端记忆 + 画像/报告/运动/步数 + RAG 阈值与知识库扩充；修订 3 处与实现不符的旧表述（见 §10） |
+| v1.2 | 2026-12-17 | 第三阶段第一批：语音全链路、图片可编辑与 AI 估算标注、视频校验与结构化、历史报告面板、App Supabase 镜像同步（见 §11） |
 
 
 ---
@@ -217,3 +218,25 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 | `POST /api/summary/run` 为所有用户生成 | 只为当前用户生成并返回 `{generated:1, mine}` |
 | `POST /api/chat` 响应 `{reply,tool_calls,citations}` | 新增 `pending`（挂起确认列表），`tool_calls[].pending=true` 表示等待用户确认 |
 | 前端点「记录到今日饮食」直接写 `meal_logs` | 仍走 `POST /api/logs/meals`（`source=web`）；`source=vision` 的修正列入第三阶段（T3-2） |
+
+
+---
+
+## 11. v1.2 变更（第三阶段第一批，2026-12-17）
+
+### 11.1 功能与验收标准
+
+| 编号 | 功能 | 验收标准 |
+| --- | --- | --- |
+| F-23 | 语音全链路 | Given Chrome/Edge + HTTPS，When 点 🎤 说话，Then 输入框实时预览识别文字、按钮显示 ⏹ 与「正在聆听…」；When 说完且「识别后自动发送」开启，Then 自动进入对话；When 关闭该开关，Then 只填入输入框可编辑后手动发送；When 浏览器报 `not-allowed`/`no-speech`/`audio-capture`/`network`，Then 显示对应中文提示且不清空已识别文字；When 录音中重复点击，Then 停止录音不重复触发；When 回复生成完成，Then 朗读回复并显示「停止朗读」按钮，点击立即停止；When 发送新消息，Then 先停止上一段朗读 |
+| F-24 | 图片识别可编辑 | Given 上传非图片或超过 20MB，Then 前端直接提示且不上传；When 视觉模型返回结果，Then 展示「AI 估算，仅供参考（置信度 x%）」与可编辑表单（名称/热量/蛋白/碳水/脂肪/餐次）；When 用户修改后点「确认并记录」，Then `POST /api/logs/meals` 带 `source=vision`，列表显示修改后的值；When 点「不记录」，Then 不写库；When 识别失败（kcal=0），Then 不显示保存按钮 |
+| F-25 | 视频校验与结构化 | Given 非视频/超 50MB/超 120 秒，Then 前端拒绝并给出中文提示；When 通过校验，Then 抽 4 帧（5%/35%/65%/95%）调用 `POST /api/vision/video`；Then 返回 `summary` `activity{is_exercise,name,confidence}` `issues[]` `suggestions[]` `confidence` `disclaimer`；When 模型返回无法解析文本，Then `name="无法确认"`、不编造结构；When `confidence<0.3`，Then 显示「无法从画面确认具体动作」；When 识别为运动且置信度 ≥0.5，Then 可「记为运动」写 `exercise_logs` |
+| F-26 | 历史每日报告面板 | Given 已生成近 7 天报告，When 打开页面，Then 右侧列出日期与热量，点击任一条展开全文；When 点「生成今日」，Then 调用 `PUT /api/reports/daily/{today}` 并在面板与小结区展示全文；When 无报告，Then 显示空状态提示 |
+| F-27 | 服务端会话恢复 | Given 同一浏览器再次打开页面，Then 通过 `GET /api/chat/history?session_id=` 恢复最近 20 条消息；When 点「新会话」，Then 删除旧会话记录并生成新的 `session_id` |
+| F-28 | App 同步（单向镜像，可选） | Given 服务端配置 `SUPABASE_URL` `SUPABASE_SERVICE_ROLE_KEY` `SUPABASE_USER_MAP`，When 用户确认写入饮食/体重/运动/资料/目标，Then 同步 `POST/PATCH` 到 App 的 `food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`（`user_id` 为映射的 UUID）；When 幂等去重命中，Then 不重复镜像；When Supabase 不可达，Then 仅记录警告日志，接口仍返回成功；When 未配置，Then 完全关闭（no-op） |
+
+### 11.2 修订
+
+- `MealCreate` 新增 `source`（仅允许 `web` / `vision`，默认 `web`），服务端写入 `meal_logs.source`，修复 US-07「图片保存来源应为 vision」的偏差。
+- `VisionVideoResult` 新增 `activity` `issues` `suggestions` `confidence` `disclaimer`（均有默认值，向后兼容）。
+- `POST /api/summary/run` 与前端「立即生成今日小结」按钮改为调用 `PUT /api/reports/daily/{today}` 并展示完整报告文本。
