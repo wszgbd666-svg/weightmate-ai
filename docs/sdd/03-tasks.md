@@ -182,3 +182,62 @@ $ tsx --test src/lib/__tests__/agentSync.test.ts   # 11 passed（移动端工作
 - APK 重新打包（需本机 Android SDK + JDK17，按 `docs/BUILD-APK.md` 执行）与真机验证步数/通知。
 - 生产部署（服务器替换 `agent/` + 配置 `USER_PASSWORDS`/`SUPABASE_*` + 重启）、GitHub 仓库公开/加协作者、真实 PR 流程。
 - 服务端 ASR/TTS、双向数据合并读取（App→智能体除步数外的读合并）列入后续。
+
+---
+
+## 9. v1.4–v1.6 任务跟踪（2026-12-17，App 教练 / 账号与同步 / 看板与体验）
+
+### 9.1 v1.4（App AI 教练，仓库 `D://wm` + GitHub 移动分支）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | 提交 |
+| --- | --- | --- | --- | --- | --- |
+| T5-01 | 原生 Voice 模块（Android SpeechRecognizer + TextToSpeech）与 Manifest queries | F-33/34 | ✅ | `android/.../VoiceModule.kt` `VoicePackage.kt` `MainApplication.kt` `AndroidManifest.xml` | `D://wm` `e64a100`；GitHub `feat/mobile-1.4.0-coach` `c8c9121` |
+| T5-02 | `src/lib/voice.ts` 权限/识别/朗读封装 | F-33/34 | ✅ | `src/lib/voice.ts` | 同上 |
+| T5-03 | 教练页语音按钮、朗读开关、📷 图片识别与一键记入饮食 | F-33/34/35 | ✅ | `app/(tabs)/coach.tsx` `packages/shared/src/i18n/{zh,en}.ts` | 同上 |
+| T5-04 | 版本 1.4.0 / versionCode 18 构建、签名校验、上传 APK | 交付 | ✅ | `app.json` `android/app/build.gradle` | APK 85M md5 `af7c758d0a1d…` |
+
+### 9.2 v1.5（邮箱账号 + 双向同步 + 可编辑汇总，`weightmate-ai/agent`）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | 提交（main） |
+| --- | --- | --- | --- | --- | --- |
+| T6-01 | 账号模型 `users.password_hash`、PBKDF2-SHA256 哈希、迁移 | F-36 | ✅ | `app/models.py` `app/security.py` `app/migrate.py` | `15fd822`（分支 `feat/accounts-1.5`） |
+| T6-02 | `POST /api/auth/register`、`POST /api/auth/login`、Token 策略兼容、`/api/me` 扩展 | F-36/37 | ✅ | `app/main.py` `app/models.py` `agent/tests/test_accounts.py` | `15fd822` |
+| T6-03 | 同步表结构：三表 `client_id/updated_at` + 部分唯一索引 + `sync_docs` 表 | F-38 | ✅ | `app/models.py` `app/migrate.py` | `9f8b5c3` / `84b9eeb` |
+| T6-04 | `POST /api/sync` 幂等 upsert、墓碑优先、文档 LWW、回填 client_id、档案镜像 | F-38 | ✅ | `app/main.py` `agent/tests/test_sync.py`（旧）→ `test_cloud_sync.py` | `9f8b5c3` / `84b9eeb` |
+| T6-05 | 网页登录/注册/访客弹窗、导航账号区、可编辑侧栏（增删饮食/体重/步数/运动） | F-36/39/41 | ✅ | `agent/static/{index.html,style.css,app.js}` | `15fd822` / `f1b20a3` |
+| T6-06 | 全屏工作区（`app-shell` 100vh、容器 1500px）+ 窄屏适配 | F-40 | ✅ | `agent/static/style.css` | `3e70037` `3737977` |
+| T6-07 | 网页改档案/目标写入 `sync_docs` 供手机拉取 | F-42 | ✅ | `app/main.py::_publish_profile_to_sync_docs` | `a8e7280` |
+| T6-08 | App 端 `agentDataSync.ts`（推送全部记录+墓碑+文档 → 对齐服务端全量）与 AppProvider 自动同步 | F-38 | ✅ | `D://wm//src//lib//agentDataSync.ts` `src/state/AppProvider.tsx` `src/lib/agent.ts` | `D://wm` `3dbdbc5`；GitHub `feat/mobile-1.5.1-sync` `95c66d2` |
+| T6-09 | 设置页「账号与云同步」邮箱登录 / 立即同步 / 退出；版本 1.5.1/20 构建上传 | F-36/38 | ✅ | `app/(tabs)/profile.tsx` `src/components/ui.tsx` | 同上（APK md5 `740bb43f2f27…`） |
+
+### 9.3 v1.6（看板 / 知识库 / 会话 / 导出 / 聊天体验）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | 提交（main） |
+| --- | --- | --- | --- | --- | --- |
+| T7-01 | `GET /api/dashboard`：目标公式、今日进度、目标完成度、7 日与 30 日序列 | F-43 | ✅ | `app/main.py` | `c17529f` |
+| T7-02 | `GET /api/chat/sessions` 会话聚合 | F-46 | ✅ | `app/main.py` | `c17529f` |
+| T7-03 | `GET /api/export.csv` UTF-8 BOM CSV 导出 | F-47 | ✅ | `app/main.py` | `c17529f` |
+| T7-04 | 网页看板三卡（进度条 + 体重 SVG 曲线 + 7 日热量柱图） | F-43 | ✅ | `agent/static/{index.html,style.css,app.js}` | `c17529f` |
+| T7-05 | 档案与目标弹窗、CSV 下载、知识库检索区、最近会话切换/删除 | F-44/45/46/47 | ✅ | `agent/static/{index.html,style.css,app.js}` | `c17529f` |
+| T7-06 | 聊天 Markdown-lite 渲染、复制/再次朗读、追问建议芯片 | F-48 | ✅ | `agent/static/{style.css,app.js}` | `c17529f` |
+| T7-07 | 测试：`test_dashboard.py`（2 用例）并全量回归 | 全部 | ✅ | `agent/tests/test_dashboard.py` | `c17529f` |
+| T7-08 | 文档：README v1.6、SDD 05/06、PPT 更新 | 交付 | ✅ | `docs/sdd/05-*.md` `docs/sdd/06-tdd.md` `docs/ppt/*` | 见 Git 日志 |
+
+### 9.4 验证记录（2026-12-17）
+
+```
+后端：cd agent && python -m pytest -q                → 74 passed
+App ：npx tsc --noEmit                                → 0 errors
+     npx tsx --test src/... 4 套单测                  → 61 passed
+CI  ：GitHub Actions main a8e7280                     → success（quality / build / agent-tests）
+线上：/agent/ 200；/api/dashboard 返回 BMR 1669 / TDEE 2295 / 摄入 1895 / 蛋白 115 / 步数 6789
+      /api/sync 双向验证（手机推送→网页可见、更新不重复、墓碑删除）；CSV 200；知识库命中 3 条
+APK ：1.5.1 / versionCode 20 / 85MB / md5 740bb43f2f27fc72aa5164c2af528008（签名同旧版）
+```
+
+### 9.5 已知未完成 / 说明
+
+- 官网 Next.js 营销页未加 `/agent/` 导航入口（避免影响线上官网构建）。
+- 同步不含身体围度/饮水/睡眠/聊天记录；步数只做手机→账号今天。
+- App 的 AI 教练对话仍走原 Supabase `ai-chat`，未切到 FastAPI `/agent/`。
+- 真机语音/TTS/通知需在 Android 手机上人工验收（代码与包内验证已做）。

@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 项目名称 | WeightMate AI 健康管理智能体（Python + FastAPI） |
-| 文档版本 | v1.3（2026-12-17） |
+| 文档版本 | v1.6（2026-12-17） |
 | 编写日期 | 2026-12-16 |
 | 代码基线 | 分支 `feat/agent-fastapi`，目录 `agent/` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
-| 关联文档 | `02-design.md`（技术设计）、`03-tasks.md`（任务拆解）、`04-product-analysis.md`（选题与商业分析） |
+| 关联文档 | `02-design.md`（技术设计）、`03-tasks.md`（任务拆解）、`04-product-analysis.md`（选题与商业分析）、`05-accounts-sync-dashboard.md`（v1.5–v1.6 增量设计）、`06-tdd.md`（TDD 测试驱动开发） |
 
 > 说明：按课程要求，本文档中所有「Git」均以 **GitHub** 指代：版本管理在 GitHub 上完成，提交历史、分支与 PR 均可公开追溯。
 
@@ -253,3 +253,40 @@ WeightMate AI 的主产品是体重管理 App（React Native）与官网。用�
 | F-30 | CI 覆盖 Python 智能体 | `.github/workflows/ci.yml` 新增 `agent-tests` job：Ubuntu + Python 3.12 + `pip install -r agent/requirements.txt` → `python -m compileall -q app` → `python -m pytest -q`；不配置任何模型 Key、不触发部署 |
 | F-31 | 数据库在线备份与轮换 | `agent/scripts/backup_db.py --db agent.db --out-dir backups --keep 7`：用 `sqlite3.Connection.backup` 在线复制为 `agent-YYYYmmdd-HHMMSS.db`，仅保留最新 N 份；数据库不存在时退出码 2；恢复步骤写入 README |
 | F-32 | 移动端 1.3.2 上 GitHub + 步数同步 | GitHub 分支 `feat/mobile-1.3.2` 包含 App 1.3.2 完整源码（`app/` `src/` `android/` 原生模块）与 6 个提交的真实历史，不含 `.env`/`keystore`/`local.properties`；Given `EXPO_PUBLIC_AGENT_URL` 已配置，When 首页步数首次就绪，Then 调 `PUT /api/steps` 上传；之后仅当步数变化且距上次 ≥60 秒才再次上传；When 未配置或网络失败，Then 静默跳过，不影响步数卡片；Given 智能体通过 `get_step_count` 查询，Then 返回该步数 |
+
+---
+
+## 13. v1.4 变更（App AI 教练，2026-12-17）
+
+| 编号 | 功能 | 验收标准（Given-When-Then） |
+| --- | --- | --- |
+| F-33 | App AI 教练语音输入 | Given Android 真机安装 1.4.0+，When 在「AI 教练」点 🎤 并首次允许麦克风，Then 系统 SpeechRecognizer 开始监听并显示「正在听…」；When 说完，Then 识别文字填入输入框并按「识别后自动发送」设置自动发送或仅填入；When 再次点击，Then 停止监听；When 无识别服务/拒绝权限，Then 给出中文提示且可正常键盘输入 |
+| F-34 | App AI 教练 TTS 朗读 | Given 回复返回，When「🔊 朗读开」（默认开），Then TextToSpeech 清理 Markdown 后朗读，可点「🔇」停止；When 关闭开关，Then 不再朗读；When 页面卸载/离开，Then 停止播放 |
+| F-35 | App 教练拍照识食物并记入 | Given 点 📷 选择拍照/相册，When 选中图片，Then 压缩为 1024px JPEG → `estimateFoodFromPhoto` 展示识别结果（名称/热量/蛋白/碳水/脂肪/份量/置信度）；When 点「✅ 记入今日饮食」，Then `app.addRecord('food', …)` 写入本地饮食记录（mealType 按当前时间：早/午/晚/加餐）；When 识别失败，Then 提示失败原因且不写入 |
+
+> 实现：`D://wm//android//...//VoiceModule.kt`（SpeechRecognizer + TextToSpeech 原生模块）、`VoicePackage.kt`、`src/lib/voice.ts`、`app/(tabs)/coach.tsx`；版本 1.4.0 / versionCode 18。
+
+## 14. v1.5 变更（邮箱账号、全屏工作区、可编辑汇总、手机↔电脑双向同步）
+
+| 编号 | 功能 | 验收标准（Given-When-Then） |
+| --- | --- | --- |
+| F-36 | 邮箱账号注册/登录 | Given 输入合法邮箱（3–64 字符，`name@example.com`）与 ≥6 位密码，When `POST /api/auth/register`，Then 201 返回 token/username/display_name 且 `users.password_hash` 存为 `pbkdf2_sha256$…`（不可逆、含随机盐）；When 重复注册，Then 409；When `POST /api/auth/login` 密码错误或用户不存在，Then 401 统一提示；When 邮箱上下大小写混用，Then 统一小写后匹配；When 格式非法（`abc@`、`bad name!`）或密码 <6，Then 422；兼容旧 3–20 位 `[a-z0-9_]` 用户名 |
+| F-37 | Token 签发兼容策略 | Given `demo`，When `POST /api/auth/token`，Then 免密 200；Given 已注册账号，When 带正确密码，Then 200，密码错误/缺失 401；Given `USER_PASSWORDS` 中配置的静态账号，When 带对口令，Then 200，否则 401；Given 未知用户名且未开启 `ALLOW_FREE_SIGNUP`，Then 403 |
+| F-38 | 手机 ↔ 电脑双向同步 | Given 手机本地有饮食/体重/运动记录、墓碑与档案/目标文档，When `POST /api/sync`，Then 服务端按 `(user_id, client_id)` 幂等 upsert（重复推送不新增）、同请求墓碑优先删除、`profile`/`goal` 文档按 `updatedAt` 后写覆盖、旧数据自动回填 `client_id`，并返回合并后的全量 `meals/weights/exercises/profile/goal`；When App 收到响应，Then 对齐本地（缺则插入、字段变更则更新、本地多余则删除）；When 网页新增/修改/删除记录，Then 手机下次同步后一致；When 手机修改，Then 网页汇总/列表立即可见；Given 两个账号，Then 数据互不可见且墓碑不影响他人 |
+| F-39 | 网页可编辑今日数据 | Given 已登录，When 在「今日记录」点「+ 添加」填食物/热量/蛋白/餐次保存，Then `POST /api/logs/meals` 写入并刷新今日汇总与记录列表；When 点某条记录右侧 ✕，Then `DELETE /api/logs/meals/{id}` 删除且汇总重算；When 在「今日汇总」点「记录体重」输入 20–400 kg，Then `POST /api/logs/weights` 保存并更新体重/目标进度；When 未登录，Then 不显示演示数字而要求登录 |
+| F-40 | 全屏工作区布局 | Given 桌面宽度 ≥1025px，When 打开 `/agent/`，Then 顶栏 + 紧凑 Hero 之后聊天工作区撑满剩余视口高度（容器最大宽度 1500px）；When 宽度 ≤1024px，Then 单列堆叠、消息与输入框可换行不横向溢出 |
+| F-41 | 步数与运动回显 | Given 手机在个人账号下上传今日步数，When 网页加载汇总，Then「今日步数（手机同步）」显示该值；When 今日有运动记录，Then「今日运动」显示条数/总分钟/约消耗千卡 |
+| F-42 | 网页改档案/目标同步手机 | Given 网页 `PUT /api/profile` 修改性别/年龄/身高/活动量/目标，Then 同时写入 `sync_docs` 的 `profile`/`goal` 文档（`updatedAt=now`）；When 手机同步，Then 拉取并更新本地档案与目标 |
+
+## 15. v1.6 变更（数据看板、知识库检索、最近会话、CSV 导出、聊天体验）
+
+| 编号 | 功能 | 验收标准（Given-When-Then） |
+| --- | --- | --- |
+| F-43 | 健康数据看板 | Given 已设置性别/年龄/身高/活动量/目标，When `GET /api/dashboard`，Then 返回 `targets{bmr_kcal,tdee_kcal,intake_kcal,protein_g,floor_kcal,goal_type}`（Mifflin-St Jeor；减脂 -400、增重 +300、保持 TDEE，下限男 1500/女 1200；蛋白 1.6 g/kg 参考体重）、`today`（热量/蛋白/餐数/体重/步数）、`weight_goal` 进度、近 7 日 `kcal/protein_g/meals/steps` 序列与近 30 天体重序列；When 档案不完整，Then `targets=null` 且网页显示引导文案；When 无体重/无步数，Then 返回空数组/0 而非编造；前端渲染进度条、SVG 体重折线、7 日热量柱图（含目标虚线，超目标变色） |
+| F-44 | 档案与目标编辑弹窗 | Given 登录用户点「编辑档案与目标」，When 弹窗打开，Then 回填 `GET /api/profile` 当前值；When 提交合法值，Then `PUT /api/profile` 保存并刷新看板/汇总；When 数值越界（年龄 10–120、身高 100–250、目标体重 20–400、每周变化 0–1.5），Then 前端提示且不提交 |
+| F-45 | 养生知识库检索 | Given 登录用户输入问题或点标签，When `GET /api/knowledge/search?q=…&k=4`，Then 返回 `hits[{source,title,score,snippet}]` 并渲染卡片（来源 + 相关度 + 摘要）；When 无命中，Then 显示空状态；When 未登录，Then 提示登录 |
+| F-46 | 最近会话列表 | Given 账号存在多个会话，When `GET /api/chat/sessions`，Then 返回最近 20 个会话（`session_id/count/preview/role/updated_at` 按时间倒序）；When 点某会话，Then 切换 `sessionId` 并恢复其最近 20 条消息；When 点会话的 ✕，Then `DELETE /api/chat/history?session_id=` 删除并刷新列表/当前会话 |
+| F-47 | CSV 数据导出 | Given 已登录，When `GET /api/export.csv`，Then 返回 `text/csv; charset=utf-8` 附件（带 UTF-8 BOM），含饮食/体重/运动/每日步数四段与各自表头；When 网页点「导出 CSV」，Then 浏览器下载 `weightmate-YYYY-MM-DD.csv`；When 未登录，Then 401 |
+| F-48 | 聊天回复体验 | Given 机器人回复完成，When 渲染，Then 加粗/行内代码/Markdown 标题与列表转为安全 HTML（先转义再格式化，防 XSS），并显示「复制」「再次朗读」按钮与 3 个追问建议芯片；When 点复制，Then 写入剪贴板并短暂显示「已复制」；When 点追问芯片，Then 直接发送该问题；流式输出过程中保持纯文本，结束后才应用富文本渲染 |
+
+> 实现映射见 `02-design.md §15`、`05-accounts-sync-dashboard.md`；测试见 `06-tdd.md`。

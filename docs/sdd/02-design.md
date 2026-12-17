@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.3（2026-12-17） |
+| 文档版本 | v1.6（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md` v1.0 |
 | 代码目录 | `agent/`（Python 3.10 + FastAPI） |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -435,3 +435,101 @@ event: error    {"type":"error","message":"对话中断，请稍后重试"}   # 
 ### 14.5 测试
 
 `agent/tests` 共 66 个用例（新增 `test_auth_policy.py` 4 个、`test_backup.py` 3 个）。
+
+---
+
+## 15. v1.4–v1.6 设计变更（2026-12-17：App 教练、账号与双向同步、看板与体验）
+
+> 与 `01-spec.md §13–15` 一一对应；更细的同步协议见 `05-accounts-sync-dashboard.md`，测试设计见 `06-tdd.md`。
+
+### 15.1 移动端 AI 教练（v1.4，`D://wm`）
+
+```
+AI 教练页 app/(tabs)/coach.tsx
+  ├─ 🎤 语音  → src/lib/voice.ts → Native VoiceModule.kt（SpeechRecognizer，听写结果回填输入框，自动发送可关）
+  ├─ 🔊 朗读  → Native VoiceModule.kt（TextToSpeech，清理 Markdown 后朗读，可停止）
+  └─ 📷 图片  → expo-image-picker → 压缩 1024px JPEG → estimateFoodFromPhoto → 结果卡 → app.addRecord('food')
+```
+
+- 原生模块不新增 npm 依赖、不执行 `prebuild`：`VoiceModule.kt` 暴露 `listen/stop/stopSpeaking` 等 Promise 方法，`VoicePackage` 在 `MainApplication` 注册；Manifest 增加 `RecognitionService` / `TTS_SERVICE` `<queries>`，`RECORD_AUDIO` 运行时申请。
+- 说明：这条链路只作用于 App 本地教练；网页智能体是独立一套（FastAPI），两者共享个人数据通过 v1.5 同步桥接。
+
+### 15.2 账号与鉴权（v1.5）
+
+- `users` 增列 `password_hash VARCHAR NOT NULL DEFAULT ''`（`migrate.py` 幂等 ALTER）。
+- 注册：`POST /api/auth/register` → 校验 `_normalize_account`（邮箱 ≤64 或旧用户名 3–20）与密码 ≥6 → `hash_password`（PBKDF2-HMAC-SHA256，120000 次，16 字节随机盐，格式 `pbkdf2_sha256$iter$salt$digest`）→ 201 TokenResponse。
+- 登录：`POST /api/auth/login` → `verify_password`（`hmac.compare_digest`）→ 200 / 401 统一文案。
+- `POST /api/auth/token` 兼容：`demo` 免密；已注册账号必须带密码；`USER_PASSWORDS` 仍可配静态账号；`ALLOW_FREE_SIGNUP=1` 仅测试。
+- Token 仍为 HMAC-SHA256 签名 + 过期时间（`security.py`），Authorization: Bearer。
+
+### 15.3 双向同步（v1.5）
+
+**数据模型**（全部为增量迁移，旧数据保留）：
+
+| 表 | 新列 | 约束 |
+| --- | --- | --- |
+| `meal_logs` / `weight_logs` / `exercise_logs` | `client_id VARCHAR NOT NULL DEFAULT ''`、`updated_at DATETIME` | 部分唯一索引 `(user_id, client_id) WHERE client_id != ''` |
+| `sync_docs`（新表） | `id, user_id, key(profile/goal), payload_json, updated_at` | 唯一索引 `(user_id, key)` |
+
+**时序**：
+
+```
+App 数据层 repo（Local/Supabase）                   服务端 FastAPI + SQLite
+  │ ① 读本地全量 + 墓碑（wm.agent.tombstones.v1）        │
+  │ ② POST /api/sync {meals,weights,exercises,         │
+  │      deleted[], profile, goal}                     │
+  │ ──────────────────────────────────────────────────▶│ A 墓碑删除（同请求同 client_id 的 upsert 跳过）
+  │                                                    │ B 按 (user_id, client_id) upsert
+  │                                                    │ C sync_docs LWW（updatedAt 新者胜）
+  │                                                    │ D 旧行回填 client_id
+  │ ◀──────────────────────────────────────────────────│ E 返回合并后全量 meals/weights/exercises/profile/goal
+  │ ③ 对齐本地：缺→insert(id=client_id)；变更→update；多余→remove
+  │ ④ 清空墓碑
+```
+
+**角色分工**：
+- 网页（`agent/static`）：`PUT /api/profile` 同步写 `sync_docs`（`_publish_profile_to_sync_docs`），网页建记录自动生成 `client_id`（`uuid4`）；网页汇总直接读 SQLite。
+- 手机（`src/lib/agentDataSync.ts` + `AppProvider`）：触发点 = 登录/启动 attach、AppState 回到 active、写操作后 1.5s 防抖、设置页「立即同步」；`signOut/deleteAccount` 同时 `logoutAgentAccount`。失败不阻塞 UI，墓碑保留待下次。
+- `agent.ts`：`getAgentAuth()` 提供 `{baseUrl, token}`；`loginAgentAccount` 存账号（AsyncStorage `wm.agent.account.v1`），`fetchAgentToken` 支持第 4 参数 `password`。
+
+### 15.4 网页信息架构与前端实现（v1.5–v1.6）
+
+```
+site-nav（sticky：品牌 / 导航 / 连接状态 / 账号区 / 下载 App）
+hero（紧凑标题 + 卖点）
+app-shell（min-height:100vh，flex column）
+  └─ workspace（grid 1fr 340px，flex:1；chat-panel 随视口撑满）
+       ├─ chat：头部控制条 / messages / composer（快捷问 + 输入 + 图片/视频/麦克风/发送）
+       └─ side：最近会话 / 今日汇总（能量/蛋白/餐/体重/步数/运动/小结）/ 今日记录（可增删）/ 历史报告
+dashboard-section（#dashboard）：能量目标进度 + 体重 SVG 折线 + 7 日热量柱图 + 档案编辑 / 导出 CSV
+kb-section（#knowledge）：检索框 + 标签 + 结果卡片（/api/knowledge/search）
+features（6 卡）+ footer
+```
+
+- 认证弹窗（邮箱+密码 / 注册 / 访客 demo）与档案弹窗共用 `.modal` 组件；状态存 `localStorage wm.agent.auth.v1`；`api()` 自动带 Bearer 并对 401 调用 `clearAuthState()+openAuth`。
+- 看板公式（`GET /api/dashboard`）：`BMR = 10·w + 6.25·h − 5·age + (5|−161)`（Mifflin-St Jeor）；`TDEE = BMR × 活动系数(1.2/1.375/1.55/1.725/1.9)`；`intake = TDEE − 400 | TDEE | TDEE + 300`（减脂/保持/增重），下限 1500/1200；蛋白 `1.6 g/kg`；体重完成度以 goal 文档 `startWeightKg` → 目标体重 → 最新体重计算；序列按本地日聚合。
+- 会话列表：`GET /api/chat/sessions` 在 Python 聚合 `chat_logs`（session 计数、最大时间、最后一条摘要）。
+- CSV：`GET /api/export.csv` 用标准库 `csv` 写四段（饮食/体重/运动/步数），UTF-8 BOM，`StreamingResponse`。
+- 聊天富文本：`escHtml` 先转义再 `formatRich`（标题/列表/`**粗体**`/`` `code` ``）替换 `textContent` 写 `innerHTML`，防 XSS；流式 delta 阶段保持纯文本。
+- 静态资源缓存：HTML 与 404 `Cache-Control: no-store`；CSS/JS 通过 `?v=` 版本参数防旧缓存（nginx `/agent/` 保留前缀代理）。
+
+### 15.5 规格—实现一致性矩阵（v1.4–v1.6）
+
+| 规格 | 实现位置 | 自动化验证 |
+| --- | --- | --- |
+| F-33/34/35 | `D://wm//src//lib//voice.ts` `coach.tsx` `android/.../VoiceModule.kt` | App `tsc` + 61 单测（含 agentSync）+ 包内 dex/字符串校验（真机手测待做） |
+| F-36/37 | `app/main.py`（register/login/token） `app/security.py` | `test_accounts.py`（4） `test_auth_policy.py`（4） |
+| F-38 | `app/main.py::sync_all` `D://wm//src//lib//agentDataSync.ts` | `test_cloud_sync.py`（2）；线上端到端冒烟 |
+| F-39/41/42 | `agent/static/app.js`（submitMeal/submitWeight/deleteMeal/openProfileModal） `app/main.py::put_profile` | 线上冒烟；`test_dashboard.py` |
+| F-40 | `agent/static/style.css`（`.app-shell/.workspace/.chat-panel`） | 无头浏览器截图（1440×900） |
+| F-43/44 | `app/main.py::dashboard` `app.js::renderDashboard/renderWeightChart/renderKcalChart` | `test_dashboard.py` |
+| F-45 | `app/main.py::knowledge_search` `app.js::searchKb` | `test_api.py` / `test_rag_eval.py` |
+| F-46 | `app/main.py::chat_sessions` `app.js::loadSessions` | `test_dashboard.py` |
+| F-47 | `app/main.py::export_csv` `app.js::exportCsv` | `test_dashboard.py` |
+| F-48 | `app.js::formatRich/renderBotReply/addBubbleActions/addFollowups` | 线上无头浏览器无报错 + 人工验收 |
+
+### 15.6 测试结果
+
+- `pytest`：**74 passed**（14 个测试文件，见 `06-tdd.md`）。
+- App：`tsc --noEmit` 0 错；`tsx --test` 4 套 **61 passed**。
+- CI：`main` `a8e7280` 的 workflow 全部 success（`quality` / `build` / `agent-tests`）。
