@@ -4,42 +4,126 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WeightMate AI · 智能体演示</title>
+  <meta name="description" content="WeightMate AI 健康管理智能体演示：Function Calling、RAG、语音与视觉识别。" />
   <link rel="stylesheet" href="static/style.css" />
 </head>
 <body>
+  <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-leaf" viewBox="0 0 24 24">
+      <path d="M20.5 3.5c-7.5.3-13 3.6-14.9 9.3-1 3-.4 5.4.5 6.9 1.6.9 4 1.4 6.9.4 5.8-1.9 9-7.5 9.3-15.9.1-.4-.3-.8-.8-.7Z" />
+      <path d="M4.5 20.5c2.6-4.8 6.4-8.6 11.2-11.2" />
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect x="3" y="4.5" width="18" height="15" rx="3" />
+      <circle cx="8.6" cy="9.6" r="1.7" />
+      <path d="m4 17.2 4.7-4.4a1.6 1.6 0 0 1 2.1 0l2.4 2.2 1.9-1.8a1.6 1.6 0 0 1 2.1 0l4.2 4" />
+    </symbol>
+    <symbol id="i-video" viewBox="0 0 24 24">
+      <rect x="2.8" y="5.5" width="13.2" height="13" rx="3" />
+      <path d="m16 10.4 4.1-2.3a.8.8 0 0 1 1.2.7v6.4a.8.8 0 0 1-1.2.7L16 13.6" />
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.2a6.5 6.5 0 0 0 13 0" />
+      <path d="M12 17.7V21M8.8 21h6.4" />
+    </symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24">
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2.4" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="i-send" viewBox="0 0 24 24">
+      <path d="M4.5 11.9 19.8 5a.6.6 0 0 1 .8.8l-6.9 15.3a.6.6 0 0 1-1.1-.1l-1.9-6.1-6.1-1.9a.6.6 0 0 1-.1-1.1Z" />
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" />
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 3.2 13.9 9l5.8 1.9-5.8 1.9L12 18.6l-1.9-5.8L4.3 10.9 10.1 9Z" />
+      <path d="M18.5 3.5v4M16.5 5.5h4" />
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21Z" />
+      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+      <path d="M8.5 7.5h7M8.5 11h5" />
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+      <path d="M3 12h4l2.4-6.5L13.6 18l2.4-6H21" />
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5.5 12.5 4.2 4.2L18.7 7.5" />
+    </symbol>
+  </svg>
+
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+  </div>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <div class="logo">W</div>
-        <div>
+        <div class="logo" aria-hidden="true">
+          <svg class="ico"><use href="#i-leaf" /></svg>
+        </div>
+        <div class="brand-text">
           <h1>WeightMate AI 智能体</h1>
           <p class="sub">Python + FastAPI · Function Calling · RAG · 语音 · 视觉</p>
         </div>
       </div>
+
       <div class="top-actions">
         <label class="inline-field">
-          <span>传输</span>
-          <select id="transport">
-            <option value="sse" selected>SSE 流式</option>
-            <option value="ws">WebSocket</option>
-          </select>
+          <span class="field-cap">传输</span>
+          <span class="select-wrap">
+            <select id="transport">
+              <option value="sse" selected>SSE 流式</option>
+              <option value="ws">WebSocket</option>
+            </select>
+          </span>
         </label>
+
         <label class="switch">
           <input type="checkbox" id="tts-toggle" checked />
+          <span class="track" aria-hidden="true"></span>
           <span>语音播报</span>
         </label>
-        <button class="icon-btn" id="tts-stop" title="停止朗读" hidden>⏹</button>
+
+        <button class="icon-btn ghost" id="tts-stop" title="停止朗读" aria-label="停止朗读" hidden>
+          <svg class="ico"><use href="#i-stop" /></svg>
+        </button>
+
         <label class="switch">
           <input type="checkbox" id="voice-auto" checked />
+          <span class="track" aria-hidden="true"></span>
           <span>识别后自动发送</span>
         </label>
-        <button id="btn-new-session" class="link-btn" title="清空当前会话并开始新的对话">新会话</button>
+
+        <button id="btn-new-session" class="btn-outline" title="清空当前会话并开始新的对话">
+          <svg class="ico-xs"><use href="#i-plus" /></svg>
+          <span>新会话</span>
+        </button>
+
         <span id="conn-status" class="pill pill-warn">连接中…</span>
       </div>
     </header>
 
     <main class="layout">
       <section class="chat-panel">
+        <div class="chat-head">
+          <div class="assistant">
+            <div class="avatar" aria-hidden="true"><svg class="ico"><use href="#i-spark" /></svg></div>
+            <div>
+              <div class="assistant-name">健康管理智能体</div>
+              <div class="assistant-sub">工具调用 · 知识库检索 · 语音与视觉理解</div>
+            </div>
+          </div>
+          <span class="head-tag">SSE / WebSocket</span>
+        </div>
+
         <div id="messages" class="messages" aria-live="polite"></div>
 
         <div class="composer">
@@ -50,23 +134,42 @@
             <button class="chip" data-text="算一下我的基础代谢：男 30 岁 175cm 72kg 轻度活动">算基础代谢</button>
             <button class="chip" data-text="今天吃了多少？">今日汇总</button>
           </div>
+
           <div class="input-row">
             <input type="file" id="file-image" accept="image/*" hidden />
             <input type="file" id="file-video" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
-            <button class="icon-btn" id="btn-image" title="上传食物图片识别">📷</button>
-            <button class="icon-btn" id="btn-video" title="上传运动视频做关键帧分析（≤50MB、≤120 秒）">🎬</button>
-            <button class="icon-btn" id="btn-mic" title="语音输入">🎤</button>
+
+            <div class="tool-btns">
+              <button class="icon-btn" id="btn-image" title="上传食物图片识别" aria-label="上传食物图片识别">
+                <svg class="ico"><use href="#i-image" /></svg>
+              </button>
+              <button class="icon-btn" id="btn-video" title="上传运动视频做关键帧分析（≤50MB、≤120 秒）" aria-label="上传运动视频">
+                <svg class="ico"><use href="#i-video" /></svg>
+              </button>
+              <button class="icon-btn" id="btn-mic" title="语音输入" aria-label="语音输入">
+                <svg class="ico"><use href="#i-mic" /></svg>
+              </button>
+            </div>
+
             <input id="input-text" type="text" placeholder="问我：记录饮食、查体重趋势、问体质和功法…" autocomplete="off" />
-            <button class="send-btn" id="btn-send">发送</button>
+
+            <button class="send-btn" id="btn-send">
+              <span>发送</span>
+              <svg class="ico-xs"><use href="#i-send" /></svg>
+            </button>
           </div>
+
           <p class="hint" id="hint">提示：写入类操作会先弹出确认卡片，确认后才保存；语音识别使用浏览器 Web Speech API（Chrome / Edge），可在上方关闭「识别后自动发送」。</p>
         </div>
       </section>
 
       <aside class="side-panel">
-        <div class="card">
+        <div class="card summary-card">
           <div class="card-head">
-            <h2>今日汇总</h2>
+            <div class="card-title">
+              <svg class="ico-sm"><use href="#i-activity" /></svg>
+              <h2>今日汇总</h2>
+            </div>
             <button id="btn-refresh-summary" class="link-btn">刷新</button>
           </div>
           <div class="stats">
@@ -80,7 +183,12 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>今日记录</h2></div>
+          <div class="card-head">
+            <div class="card-title">
+              <svg class="ico-sm"><use href="#i-check" /></svg>
+              <h2>今日记录</h2>
+            </div>
+          </div>
           <ul id="meal-list" class="meal-list">
             <li class="empty">加载中…</li>
           </ul>
@@ -88,8 +196,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h2>历史报告</h2>
-            <span>
+            <div class="card-title">
+              <svg class="ico-sm"><use href="#i-calendar" /></svg>
+              <h2>历史报告</h2>
+            </div>
+            <span class="head-actions">
               <button id="btn-gen-report" class="link-btn">生成今日</button>
               <button id="btn-reports" class="link-btn">刷新</button>
             </span>
@@ -101,18 +212,22 @@
         </div>
 
         <div class="card tips">
-          <h2>它能做什么</h2>
-          <ul>
-            <li><b>Function Calling</b>：记录饮食 / 体重 / 运动（需确认）+ 查资料 / 体重趋势 / 热量分析 / 每日总结</li>
-            <li><b>RAG</b>：检索营养、运动、中医养生知识库并标注来源</li>
-            <li><b>语音</b>：麦克风输入（自动发送可关）+ 回复朗读（可停止）</li>
-            <li><b>视觉</b>：食物照片识别（可修改后保存）；视频抽 4 帧做结构化分析</li>
-            <li><b>数据</b>：SQLModel + SQLite；写入可镜像到 App 的 Supabase</li>
+          <div class="card-title">
+            <svg class="ico-sm"><use href="#i-book" /></svg>
+            <h2>它能做什么</h2>
+          </div>
+          <ul class="feature-list">
+            <li><b>Function Calling</b><span>记录饮食 / 体重 / 运动（需确认），查资料、体重趋势、热量分析与每日总结</span></li>
+            <li><b>RAG 知识库</b><span>检索营养、运动与中医养生内容，并标注引用来源</span></li>
+            <li><b>语音交互</b><span>麦克风输入（可关闭自动发送）与回复朗读（可随时停止）</span></li>
+            <li><b>视觉理解</b><span>食物照片识别（结果可修改后保存）、视频抽 4 帧结构化分析</span></li>
+            <li><b>数据存储</b><span>SQLModel + SQLite，写入可镜像到 App 的 Supabase</span></li>
           </ul>
         </div>
       </aside>
     </main>
   </div>
+
   <script src="static/app.js"></script>
 </body>
 </html>

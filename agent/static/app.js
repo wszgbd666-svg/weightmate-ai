@@ -147,7 +147,7 @@
   function setBubbleTool(bubble, evt) {
     const name = evt.name || '';
     const ok = evt.ok !== false;
-    const chip = el('span', ok ? 'tool-chip' : 'tool-chip tool-chip-fail', `🔧 ${TOOL_LABEL[name] || name} ${ok ? '✓' : '✗'}`);
+    const chip = el('span', ok ? 'tool-chip' : 'tool-chip tool-chip-fail', `工具 · ${TOOL_LABEL[name] || name} ${ok ? '已执行' : '失败'}`);
     if (!ok) chip.title = (evt.result && (evt.result.error || evt.result.message)) || '执行失败';
     bubble.meta.appendChild(chip);
     scrollToBottom();
@@ -155,7 +155,7 @@
 
   function setBubbleCitation(bubble, citation) {
     const title = String(citation.source || '').split(' › ').pop() || '知识库';
-    const chip = el('span', 'cite-chip', `📚 ${title}`);
+    const chip = el('span', 'cite-chip', `来源 · ${title}`);
     chip.title = citation.snippet || '';
     bubble.meta.appendChild(chip);
   }
@@ -406,7 +406,7 @@
     bubble.text.classList.remove('typing');
     bubble.text.innerHTML = '';
     const card = el('div', 'media-card');
-    card.appendChild(el('h3', '', `🍽 ${data.dish || '未识别'}`));
+    card.appendChild(el('h3', '', `食物识别 · ${data.dish || '未识别'}`));
 
     if (!(data.kcal > 0)) {
       card.appendChild(el('p', 'estimate-note', '未能从这张图片识别出食物，没有可保存的估算。可以换一张更清晰的图片，或直接打字告诉我吃了什么。'));
@@ -561,7 +561,7 @@
     bubble.text.classList.remove('typing');
     bubble.text.innerHTML = '';
     const card = el('div', 'media-card');
-    card.appendChild(el('h3', '', `🎬 视频关键帧分析（${frameCount} 帧）`));
+    card.appendChild(el('h3', '', `视频关键帧分析（${frameCount} 帧）`));
     const activity = data.activity || {};
     const name = activity.name || '无法确认';
     const confidence = Math.round((data.confidence || 0) * 100);
@@ -724,7 +724,7 @@
   function setMicUI() {
     const active = voice.mode === 'listening' || voice.mode === 'starting';
     els.mic.classList.toggle('recording', active);
-    els.mic.textContent = active ? '⏹' : '🎤';
+    els.mic.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${active ? 'stop' : 'mic'}" /></svg>`;
     els.mic.title = active ? '点击停止录音' : '语音输入';
     els.mic.disabled = busy && active;
   }
@@ -745,7 +745,7 @@
       voice.finalText = '';
       voice.error = '';
       setMicUI();
-      els.hint.textContent = '正在聆听…说完会自动结束，再次点击 ⏹ 可提前停止。';
+      els.hint.textContent = '正在聆听…说完会自动结束，再次点击麦克风按钮可提前停止。';
     };
     recognizer.onresult = (event) => {
       let finalText = '';
@@ -814,7 +814,7 @@
   function renderGreeting() {
     const hello = document.createElement('div');
     hello.className = 'msg bot';
-    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」，我会给出确认卡片，点「确认」后才写入记录；\n· 问我「最近一周体重降了吗」或「今天热量够不够」，我会查真实数据再回答；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点 📷 上传食物照片（识别结果可修改）、点 🎬 上传练功视频做关键帧分析；\n· 点 🎤 用语音提问（识别后自动发送），开启「语音播报」后我会读给你听。</div>';
+    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」，我会给出确认卡片，点「确认」后才写入记录；\n· 问我「最近一周体重降了吗」或「今天热量够不够」，我会查真实数据再回答；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点输入框旁的图片按钮上传食物照片（识别结果可修改）、点视频按钮上传练功视频做关键帧分析；\n· 点麦克风按钮用语音提问（识别后自动发送），开启「语音播报」后我会读给你听。</div>';
     els.messages.appendChild(hello);
   }
 
