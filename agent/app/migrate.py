@@ -22,12 +22,20 @@ _COLUMNS: dict[str, dict[str, str]] = {
     "meal_logs": {
         "eaten_at": "DATETIME",
         "confirmed": "BOOLEAN NOT NULL DEFAULT 0",
+        "client_id": "VARCHAR NOT NULL DEFAULT ''",
+        "updated_at": "DATETIME",
     },
     "weight_logs": {
         "note": "VARCHAR NOT NULL DEFAULT ''",
+        "client_id": "VARCHAR NOT NULL DEFAULT ''",
+        "updated_at": "DATETIME",
     },
     "chat_logs": {
         "session_id": "VARCHAR NOT NULL DEFAULT 'default'",
+    },
+    "exercise_logs": {
+        "client_id": "VARCHAR NOT NULL DEFAULT ''",
+        "updated_at": "DATETIME",
     },
     "daily_summaries": {
         "payload_json": "VARCHAR NOT NULL DEFAULT '{}'",
@@ -41,6 +49,10 @@ _INDEXES = (
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_daily_summary_user_day ON daily_summaries (user_id, day)",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_step_logs_user_day ON step_logs (user_id, day)",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_chat_session ON chat_sessions (user_id, session_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_docs_user_key ON sync_docs (user_id, key)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_meal_logs_user_client ON meal_logs (user_id, client_id) WHERE client_id != ''",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_weight_logs_user_client ON weight_logs (user_id, client_id) WHERE client_id != ''",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_exercise_logs_user_client ON exercise_logs (user_id, client_id) WHERE client_id != ''",
 )
 
 

@@ -6,7 +6,7 @@
   <title>健康管理智能体 · WeightMate AI</title>
   <meta name="description" content="WeightMate AI 健康管理智能体：会调用工具记录饮食、体重与运动，检索营养与中医养生知识，支持语音对话、食物照片识别和运动视频分析。" />
   <meta name="theme-color" content="#16a34a" />
-  <link rel="stylesheet" href="static/style.css?v=20261217d" />
+  <link rel="stylesheet" href="static/style.css?v=20261217f" />
 </head>
 <body>
   <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
@@ -250,6 +250,7 @@
           <div class="stat"><span class="stat-num" id="sum-weight">–</span><span class="stat-label">体重 kg</span></div>
           <div class="stat stat-wide"><span class="stat-label">今日步数（手机同步）</span><span class="stat-num stat-num-sm" id="sum-steps">–</span></div>
         </div>
+        <p class="summary-line" id="sum-exercise">今日运动：–</p>
         <p class="nightly" id="nightly-text">今晚 21:00 会自动生成小结。</p>
         <button id="btn-run-summary" class="primary-ghost">立即生成今日小结</button>
       </div>
@@ -392,7 +393,7 @@
         <span class="brand-word">WeightMate <em>AI</em></span>
       </div>
       <h2 id="auth-title">登录你的健康账号</h2>
-      <p class="modal-sub">登录后，饮食、体重和手机步数都会保存到你的账号里：电脑上和手机 App 看到的是同一份数据。</p>
+      <p class="modal-sub">用<strong>邮箱 + 密码</strong>注册或登录。登录后，饮食、体重和手机步数都会保存到你的账号里：电脑上和手机 App 看到的是同一份数据。</p>
 
       <div class="auth-tabs" role="tablist" aria-label="登录或注册">
         <button class="auth-tab active" id="tab-login" type="button" data-mode="login" role="tab" aria-selected="true">登录</button>
@@ -401,8 +402,8 @@
 
       <form id="auth-form" class="auth-form" novalidate>
         <label class="auth-field">
-          <span>用户名</span>
-          <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="3–20 位字母、数字或下划线" maxlength="32" required />
+          <span>邮箱</span>
+          <input id="auth-username" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com" maxlength="64" required />
         </label>
         <label class="auth-field">
           <span>密码</span>
@@ -422,6 +423,6 @@
     </div>
   </div>
 
-  <script src="static/app.js?v=20261217d"></script>
+  <script src="static/app.js?v=20261217f"></script>
 </body>
 </html>

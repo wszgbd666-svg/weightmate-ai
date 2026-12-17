@@ -87,3 +87,20 @@ def test_accounts_are_isolated():
         assert client.delete(f"/api/logs/meals/{meal_id}", headers=hb).status_code == 404
         assert client.delete(f"/api/logs/meals/{meal_id}", headers=ha).status_code == 200
         assert client.get("/api/summary/today", headers=ha).json()["meals"] == 0
+
+def test_email_account_register_and_login():
+    email = f"user_{uuid.uuid4().hex[:6]}@example.com"
+    with _client() as client:
+        reg = client.post("/api/auth/register", json={"username": email, "password": "mail-pass-1", "display_name": "邮箱用户"})
+        assert reg.status_code == 201, reg.text
+        assert reg.json()["username"] == email
+        # stored lower-case, login works with upper-case input
+        ok = client.post("/api/auth/login", json={"username": email.upper(), "password": "mail-pass-1"})
+        assert ok.status_code == 200 and ok.json()["username"] == email
+        # device flow also accepts the email + password
+        dev = client.post("/api/auth/token", json={"username": email, "password": "mail-pass-1"})
+        assert dev.status_code == 200
+        # wrong password / malformed email
+        assert client.post("/api/auth/login", json={"username": email, "password": "nope-nope"}).status_code == 401
+        assert client.post("/api/auth/register", json={"username": "not-an-email@", "password": "mail-pass-1"}).status_code == 422
+        assert client.post("/api/auth/register", json={"username": "plain@example.com", "password": "123"}).status_code == 422
