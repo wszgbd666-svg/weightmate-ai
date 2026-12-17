@@ -89,6 +89,7 @@ def cover(prs: Presentation) -> None:
             "在线演示：https://app.zhinengzhuli.xyz/agent/",
             "GitHub：https://github.com/wszgbd666-svg/weightmate-ai",
             "SDD 文档：docs/sdd/01-spec · 02-design · 03-tasks · 04-product-analysis · 05-accounts-sync-dashboard · 06-tdd",
+            "备用演示录屏：WeightMate-AI-2分钟备用演示.mp4（2:02 · 1080p）",
         ]
     ):
         p = tb.text_frame.paragraphs[0] if i == 0 else tb.text_frame.add_paragraph()
@@ -170,14 +171,14 @@ def main() -> None:
         prs,
         "现场演示（2 分钟）与备用路径",
         [
-            "1. 打开 https://app.zhinengzhuli.xyz/agent/ → 用邮箱注册/登录 → 侧栏出现最近会话/今日汇总",
-            "2. 提问「帮我记录：午饭鸡胸肉沙拉 420 千卡」→ 确认卡片 → 今日汇总/运动/看板即时更新",
-            "3. 说「我偏寒湿体质适合练什么功法」→ 知识库引用 + 回答；右侧切 SSE/WebSocket 各演示一次",
-            "4. 点 🎤 语音提问（识别后自动发送）+ 🔊 朗读并点停止；点 📷 上传食物图 → 可编辑 → 确认记入",
-            "5. 点 🎬 上传练功视频 → 抽 4 帧 → 结构化动作分析与「记为运动」",
-            "6. 打开看板：能量目标进度、体重 SVG 曲线、7 日热量柱图；「编辑档案与目标」改目标后立即重算；「导出 CSV」",
-            "7. 手机 App「我的 → 账号与云同步」登录同邮箱 → 手机记一条 → 网页刷新出现；网页删除 → 手机立即同步消失",
-            "> 备用：若现场网络/麦克风异常 → 播放录屏（docs/demo-2min-script.md 含逐点击脚本），保证演示完整",
+            "1. 打开 https://app.zhinengzhuli.xyz/agent/ → 邮箱登录演示账号（demo2026@weightmate.cn）→ 最近会话 / 今日汇总（540 千卡 · 步数 6789）",
+            "2. 输入「帮我记录：午饭鸡胸肉沙拉 420 千卡，蛋白 38 克」→ 弹确认卡片 → 点确认落库，今日汇总 540→960",
+            "3. 点快捷问题「体质与功法」→ 知识库检索 39 块 + 可追溯来源引用；右上可切 SSE / WebSocket",
+            "4. 点 🎤 语音提问（真实麦克风，识别后自动发送）+ 🔊 朗读 / ⏹ 停止；点 📷 上传食物图 → 可改估算（约 480 千卡）→ 确认记入（960→1440）",
+            "5. 点 🎬 上传练功视频 → 浏览器抽 4 帧 → 识别太极拳练习 + 动作建议 → 「记为运动」（20 分钟 · 约 68 千卡）",
+            "6. 下拉看板：能量目标 1440/1901、体重 SVG 曲线、7 日热量柱图；「编辑档案与目标」实时重算；「导出 CSV」",
+            "7. 手机 App（1.5.1）「我的 → 账号与云同步」登录同邮箱 → 手机记一条 → 网页刷新可见；网页删除 → 手机立即同步消失",
+            "> 备用录屏已就绪：WeightMate-AI-2分钟备用演示.mp4（2:02 / 1080p，流程同 1–6；等待视觉模型的片段 ×16 / ×15 加速并标注；语音输入以现场真实麦克风为准）",
         ],
         kicker="05 · 现场演示",
     )
@@ -188,10 +189,11 @@ def main() -> None:
         [
             "【后端测试】pytest 74 passed：鉴权策略、邮箱账号、CRUD/422、工具/确认/重放、RAG 评测、记忆、同步协议、看板、CSV、备份、迁移",
             "【App 测试】tsc --noEmit 0 错；tsx --test 61 passed；APK 1.5.1/20 校验版本、签名一致（可覆盖安装）、包内关键串",
-            "【CI】GitHub Actions：quality + build + agent-tests（Python 3.12 + compileall + pytest）；main a8e7280 success",
-            "【线上冒烟】/api/health 200；看板 BMR 1669/TDEE 2295/摄入 1895/蛋白 115；同步双向、CSV、知识库命中均 200",
+            "【CI】GitHub Actions：quality + build + agent-tests（Python 3.12 + compileall + pytest）；main 最新 af1fb4a",
+            "【线上冒烟】/api/health 200；看板 BMR 1669 / TDEE 2295 / 摄入 1895 / 蛋白 115；同步双向、CSV、知识库命中均 200",
+            "【本轮修复】桌面端 .app-shell 固定 100vh：长对话在 #messages 内滚动，输入框与右侧汇总常驻视口（1600×900 / 1366×768 实测，af1fb4a）",
             "【部署】systemd weightmate-agent（uvicorn 127.0.0.1:8003）+ nginx /agent/；scripts/backup_db.py 在线备份保留 10 份",
-            "【安全】仓库无密钥（.env 忽略）；探针账号与数据已清理；HTML/404 no-store + 静态资源 ?v= 防缓存",
+            "【安全】仓库无密钥（.env 忽略）；密码 PBKDF2、令牌 HMAC + 过期、Pydantic 校验与 401/409/422 用例；HTML/404 no-store + 资源 ?v=20261217h",
             "【工程规范】结构：app/（models/db/security/tools/agent/rag/vision/scheduler/sync）、tests/、static/、deploy/、docs/sdd/",
         ],
         kicker="06 · 质量保障（落地与运行质量 8 分）",
@@ -215,7 +217,7 @@ def main() -> None:
         prs,
         "总结、不足与下一步",
         [
-            "【已交付】可运行智能体 + 官网/App 联动 + 邮箱账号 + 双向同步 + 看板/知识库/导出/会话 + SDD/TDD 文档 + 5 分钟 PPT",
+            "【已交付】可运行智能体 + 官网/App 联动 + 邮箱账号 + 双向同步 + 看板/知识库/导出/会话 + SDD/TDD 文档 + 5 分钟 PPT + 2 分钟备用录屏（2:02/1080p）",
             "【量化】后端 74 测试、App 61 测试、30 个 API 路由、15 个工具、39 个知识块、3 个线上地址（官网 / /agent/ / APK）",
             "【不足】语音/视觉真机与浏览器手测未完全自动化；RAG 为 TF-IDF 非向量库；官网未加 /agent/ 入口；App 教练仍走旧 AI 通道",
             "【下一步】接入 embedding + 向量召回重排；App 教练切 FastAPI；配置 FCM 推送与联网搜索；补充身体围度/饮水/睡眠同步",
