@@ -1,9 +1,11 @@
 """SQLModel tables and Pydantic request/response schemas."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlmodel import Field as SQLField
 from sqlmodel import SQLModel, UniqueConstraint
 
@@ -58,6 +60,9 @@ class MealLog(SQLModel, table=True):
     source: str = SQLField(default="chat")
     eaten_at: datetime | None = SQLField(default=None)
     confirmed: bool = SQLField(default=False)
+    # Client-generated UUID shared by the app and the server (idempotent sync).
+    client_id: str = SQLField(default="", max_length=64, index=True)
+    updated_at: datetime | None = SQLField(default=None)
     created_at: datetime = SQLField(default_factory=now)
 
 
@@ -69,6 +74,8 @@ class WeightLog(SQLModel, table=True):
     weight_kg: float
     note: str = SQLField(default="")
     source: str = SQLField(default="chat")
+    client_id: str = SQLField(default="", max_length=64, index=True)
+    updated_at: datetime | None = SQLField(default=None)
     created_at: datetime = SQLField(default_factory=now)
 
 
@@ -85,6 +92,8 @@ class ExerciseLog(SQLModel, table=True):
     note: str = SQLField(default="")
     source: str = SQLField(default="agent")
     started_at: datetime | None = SQLField(default=None)
+    client_id: str = SQLField(default="", max_length=64, index=True)
+    updated_at: datetime | None = SQLField(default=None)
     created_at: datetime = SQLField(default_factory=now)
 
 
@@ -134,6 +143,19 @@ class UserMemory(SQLModel, table=True):
     updated_at: datetime = SQLField(default_factory=now)
 
 
+class SyncDoc(SQLModel, table=True):
+    """Free-form per-account document (app profile / goal) kept for the phone."""
+
+    __tablename__ = "sync_docs"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_sync_docs_user_key"),)
+
+    id: int | None = SQLField(default=None, primary_key=True)
+    user_id: int = SQLField(foreign_key="users.id", index=True)
+    key: str = SQLField(max_length=32, index=True)
+    payload_json: str = SQLField(default="{}")
+    updated_at: datetime = SQLField(default_factory=now)
+
+
 class DailySummary(SQLModel, table=True):
     __tablename__ = "daily_summaries"
     __table_args__ = (UniqueConstraint("user_id", "day", name="uq_daily_summary_user_day"),)
@@ -156,20 +178,53 @@ class DailySummary(SQLModel, table=True):
 
 
 class TokenRequest(BaseModel):
-    username: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.\-]+$", examples=["demo"])
-    # 只有 demo 免密；其他用户名是否可用取决于 USER_PASSWORDS / ALLOW_FREE_SIGNUP（见 /api/auth/token）
+    username: str = Field(min_length=3, max_length=64, examples=["demo"], description="邮箱、用户名或 demo")
+    # 只有 demo 免密；其他账号须为注册密码或 USER_PASSWORDS / ALLOW_FREE_SIGNUP（见 /api/auth/token）
     password: str | None = Field(default=None, max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def _check_token_account(cls, value: str) -> str:
+        name = (value or "").strip().lower()
+        if name == "demo":
+            return name
+        # Keep the legacy rule for short device usernames, and allow emails.
+        if "@" in name:
+            return _normalize_account(name)
+        if 3 <= len(name) <= 20 and re.match(r"^[A-Za-z0-9_]+$", name):
+            return name
+        raise ValueError("请输入有效邮箱，或 3–20 位字母、数字、下划线用户名")
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
+
+
+def _normalize_account(value: str) -> str:
+    """Account identifier: an email (up to 64 chars) or a legacy 3–20 char username."""
+    name = (value or "").strip().lower()
+    if "@" in name:
+        if len(name) <= 64 and EMAIL_RE.match(name):
+            return name
+        raise ValueError("请输入有效的邮箱地址，例如 name@example.com")
+    if USERNAME_RE.match(name):
+        return name
+    raise ValueError("请输入有效邮箱，或 3–20 位字母、数字、下划线用户名")
 
 
 class RegisterRequest(BaseModel):
-    username: str = Field(min_length=3, max_length=20, pattern=r"^[A-Za-z0-9_]+$")
+    username: str = Field(min_length=3, max_length=64, description="邮箱（也兼容 3–20 位用户名）")
     password: str = Field(min_length=6, max_length=128)
     display_name: str = Field(default="", max_length=40)
 
+    _check_account = field_validator("username")(_normalize_account)
+
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.\-]+$")
+    username: str = Field(min_length=3, max_length=64, description="邮箱或用户名")
     password: str = Field(min_length=1, max_length=128)
+
+    _check_account = field_validator("username")(_normalize_account)
 
 
 class TokenResponse(BaseModel):
@@ -262,6 +317,7 @@ class MealOut(BaseModel):
     source: str
     eaten_at: datetime | None = None
     confirmed: bool = False
+    client_id: str = ""
     created_at: datetime
 
 
@@ -280,6 +336,7 @@ class WeightOut(BaseModel):
     weight_kg: float
     note: str = ""
     source: str = "web"
+    client_id: str = ""
     created_at: datetime
 
 
@@ -302,6 +359,7 @@ class ExerciseOut(BaseModel):
     note: str = ""
     started_at: datetime | None = None
     source: str
+    client_id: str = ""
     created_at: datetime
 
 
@@ -389,3 +447,56 @@ class VisionVideoResult(BaseModel):
     suggestions: list[str] = Field(default_factory=list)
     confidence: float = 0.0
     disclaimer: str = "以上为 AI 对关键帧的估算与观察，不是专业动作评估或医疗建议；无法从画面确认的信息已标注不确定。"
+
+
+# ---------------------------------------------------------------------------
+# 手机 ↔ 电脑双向同步（POST /api/sync）
+# ---------------------------------------------------------------------------
+
+
+class SyncDeleteItem(BaseModel):
+    kind: str = Field(pattern="^(meal|weight|exercise)$")
+    client_id: str = Field(min_length=1, max_length=64)
+
+
+class SyncMealItem(BaseModel):
+    client_id: str = Field(min_length=1, max_length=64)
+    food_name: str = Field(min_length=1, max_length=120)
+    kcal: float = Field(ge=0, le=5000)
+    protein_g: float = Field(default=0, ge=0, le=500)
+    carbs_g: float = Field(default=0, ge=0, le=1000)
+    fat_g: float = Field(default=0, ge=0, le=500)
+    meal_type: str = Field(default="meal", max_length=20)
+    eaten_at: datetime | None = None
+    source: str = Field(default="app", max_length=20)
+    updated_at: datetime | None = None
+
+
+class SyncWeightItem(BaseModel):
+    client_id: str = Field(min_length=1, max_length=64)
+    weight_kg: float = Field(gt=20, lt=400)
+    measured_at: datetime | None = None
+    note: str = Field(default="", max_length=120)
+    source: str = Field(default="app", max_length=20)
+    updated_at: datetime | None = None
+
+
+class SyncExerciseItem(BaseModel):
+    client_id: str = Field(min_length=1, max_length=64)
+    activity: str = Field(min_length=1, max_length=40)
+    duration_min: int = Field(ge=1, le=1440)
+    intensity: str = Field(default="moderate", pattern="^(low|moderate|high)$")
+    kcal_burned: float = Field(default=0, ge=0, le=10000)
+    note: str = Field(default="", max_length=200)
+    started_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class SyncRequest(BaseModel):
+    device: str = Field(default="", max_length=64)
+    meals: list[SyncMealItem] = Field(default_factory=list, max_length=3000)
+    weights: list[SyncWeightItem] = Field(default_factory=list, max_length=3000)
+    exercises: list[SyncExerciseItem] = Field(default_factory=list, max_length=3000)
+    deleted: list[SyncDeleteItem] = Field(default_factory=list, max_length=3000)
+    profile: dict[str, Any] | None = None
+    goal: dict[str, Any] | None = None

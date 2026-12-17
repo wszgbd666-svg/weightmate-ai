@@ -659,6 +659,22 @@
         if (stepNode) stepNode.textContent = '–';
       }
 
+      const exNode = $('sum-exercise');
+      if (exNode) {
+        try {
+          const rows = (await (await api('api/logs/exercises')).json()) || [];
+          const todayKey = new Date().toLocaleDateString('sv-SE');
+          const todaysEx = rows.filter((x) => String(x.started_at || x.created_at || '').slice(0, 10) === todayKey);
+          const minutes = todaysEx.reduce((sum, x) => sum + (Number(x.duration_min) || 0), 0);
+          const burned = todaysEx.reduce((sum, x) => sum + (Number(x.kcal_burned) || 0), 0);
+          exNode.textContent = todaysEx.length
+            ? `今日运动：${todaysEx.length} 项 · ${minutes} 分钟 · 约 ${Math.round(burned)} 千卡`
+            : '今日运动：暂无记录';
+        } catch (_) {
+          exNode.textContent = '今日运动：–';
+        }
+      }
+
       const todayKey = new Date().toLocaleDateString('sv-SE');
       const mealsResp = await api(`api/logs/meals?day=${todayKey}`);
       const meals = await mealsResp.json();
@@ -1001,6 +1017,8 @@
     if (reportList) reportList.innerHTML = '<li class="empty">登录后查看历史报告</li>';
     const nightly = $('nightly-text');
     if (nightly) nightly.textContent = '登录后显示今日小结。';
+    const exLine = $('sum-exercise');
+    if (exLine) exLine.textContent = '今日运动：登录后查看';
     ['sum-kcal', 'sum-protein', 'sum-meals', 'sum-weight', 'sum-steps'].forEach((id) => {
       const node = $(id);
       if (node) node.textContent = '–';
@@ -1037,8 +1055,10 @@
     const display = $('auth-display').value.trim();
     const err = $('auth-error');
     const showErr = (msg) => { err.textContent = msg; err.hidden = false; };
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-      showErr('用户名需为 3–20 位字母、数字或下划线。');
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) && username.length <= 64;
+    const isLegacyName = /^[a-z0-9_]{3,20}$/.test(username);
+    if (!isEmail && !isLegacyName) {
+      showErr('请输入有效邮箱，例如 name@example.com（也支持 3–20 位字母、数字、下划线用户名）。');
       return;
     }
     if (password.length < 6) {

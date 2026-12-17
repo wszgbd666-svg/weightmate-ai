@@ -8,6 +8,7 @@ import asyncio
 import hmac
 import json
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -46,6 +47,8 @@ from .models import (
     StepsOut,
     StepsUpsert,
     StepLog,
+    SyncDoc,
+    SyncRequest,
     TokenRequest,
     TokenResponse,
     User,
@@ -466,6 +469,8 @@ async def create_meal(
         eaten_at=_to_utc(payload.eaten_at) or now(),
         confirmed=True,
         source=payload.source,
+        client_id=str(uuid.uuid4()),
+        updated_at=now(),
     )
     session.add(meal)
     session.commit()
@@ -544,7 +549,14 @@ async def create_weight(
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> WeightLog:
-    row = WeightLog(user_id=user.id, weight_kg=payload.weight_kg, note=payload.note, source="web")
+    row = WeightLog(
+        user_id=user.id,
+        weight_kg=payload.weight_kg,
+        note=payload.note,
+        source="web",
+        client_id=str(uuid.uuid4()),
+        updated_at=now(),
+    )
     session.add(row)
     session.commit()
     session.refresh(row)
@@ -626,6 +638,8 @@ async def create_exercise(
         note=payload.note,
         source="web",
         started_at=_to_utc(payload.started_at) or now(),
+        client_id=str(uuid.uuid4()),
+        updated_at=now(),
     )
     session.add(row)
     session.commit()
@@ -876,6 +890,8 @@ async def vision_food(
             eaten_at=now(),
             confirmed=True,
             source="vision",
+            client_id=str(uuid.uuid4()),
+            updated_at=now(),
         )
         session.add(meal)
         session.commit()
@@ -893,3 +909,322 @@ async def vision_video(payload: VisionVideoRequest, user: User = Depends(current
         return await analyze_video_frames(frames, payload.question)
     except VisionError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# 手机 ↔ 电脑双向同步（POST /api/sync）
+# ---------------------------------------------------------------------------
+
+
+def _iso(dt: datetime | None) -> str | None:
+    """UTC-aware ISO-8601 string so JS `new Date(...)` parses it correctly."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _doc_ts(value: object) -> datetime:
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return _to_utc(parsed) or now()
+        except ValueError:
+            pass
+    return now()
+
+
+def _mirror_profile_doc(session: Session, user: User, doc: dict) -> None:
+    """Best-effort copy of the app profile doc into user_profiles (for AI tools)."""
+    try:
+        row = session.exec(select(UserProfile).where(UserProfile.user_id == user.id)).first()
+        if row is None:
+            row = UserProfile(user_id=user.id)
+            session.add(row)
+        sex = doc.get("sex")
+        if sex in ("male", "female"):
+            row.sex = sex
+        height = doc.get("heightCm")
+        if isinstance(height, (int, float)) and 100 <= float(height) <= 250:
+            row.height_cm = float(height)
+        act = doc.get("activityLevel")
+        if act in ("sedentary", "light", "moderate", "active", "very_active"):
+            row.activity_level = act
+        tz = doc.get("timezone")
+        if isinstance(tz, str) and tz.strip():
+            row.timezone = tz.strip()[:40]
+        birth = doc.get("birthDate")
+        if isinstance(birth, str) and len(birth) >= 4:
+            try:
+                age = date.today().year - int(birth[:4])
+                if 10 <= age <= 120:
+                    row.age = age
+            except ValueError:
+                pass
+        name = doc.get("displayName")
+        if isinstance(name, str) and name.strip():
+            row.display_name = name.strip()[:40]
+            display = name.strip()[:40]
+            if user.display_name != display and display.lower() != user.username:
+                user.display_name = display
+                session.add(user)
+        row.updated_at = now()
+        session.add(row)
+    except Exception:  # noqa: BLE001 - mirroring must never fail a sync
+        logger.exception("sync: profile mirror failed")
+
+
+def _mirror_goal_doc(session: Session, user: User, doc: dict) -> None:
+    try:
+        row = session.exec(select(UserProfile).where(UserProfile.user_id == user.id)).first()
+        if row is None:
+            row = UserProfile(user_id=user.id)
+            session.add(row)
+        goal_type = doc.get("type")
+        if goal_type in ("lose", "gain", "maintain"):
+            row.goal_type = goal_type
+        target = doc.get("targetWeightKg")
+        if isinstance(target, (int, float)) and 20 <= float(target) <= 400:
+            row.target_weight_kg = float(target)
+        rate = doc.get("weeklyRateKg")
+        if isinstance(rate, (int, float)) and 0 <= float(rate) <= 2:
+            row.weekly_rate_kg = float(rate)
+        row.updated_at = now()
+        session.add(row)
+    except Exception:  # noqa: BLE001
+        logger.exception("sync: goal mirror failed")
+
+
+@app.post("/api/sync")
+async def sync_all(
+    payload: SyncRequest,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Bidirectional merge for the phone app.
+
+    Records are keyed by (user_id, client_id) where client_id is the UUID that
+    already exists in the app; the last push wins for a given client_id.
+    Deletes arrive as tombstones (client_id per kind). The response always
+    returns the full merged lists so the client can reconcile inserts, updates
+    and deletes in one pass.
+    """
+    stamp = now()
+
+    # 1) tombstones
+    by_kind: dict[str, list[str]] = {"meal": [], "weight": [], "exercise": []}
+    for item in payload.deleted:
+        by_kind[item.kind].append(item.client_id)
+    for kind, table in (("meal", MealLog), ("weight", WeightLog), ("exercise", ExerciseLog)):
+        ids = by_kind[kind]
+        if not ids:
+            continue
+        for row in session.exec(select(table).where(table.user_id == user.id, table.client_id.in_(ids))).all():
+            session.delete(row)
+    deleted_meal_ids = set(by_kind["meal"])
+    deleted_weight_ids = set(by_kind["weight"])
+    deleted_exercise_ids = set(by_kind["exercise"])
+
+    # 2) upserts — meals
+    meals_by_client = {
+        r.client_id: r
+        for r in session.exec(select(MealLog).where(MealLog.user_id == user.id, MealLog.client_id != "")).all()
+    }
+    for item in payload.meals:
+        if item.client_id in deleted_meal_ids:
+            continue  # a tombstone in the same request always wins
+        row = meals_by_client.get(item.client_id)
+        when = _to_utc(item.eaten_at) or stamp
+        if row is None:
+            row = MealLog(
+                user_id=user.id,
+                client_id=item.client_id,
+                food_name=item.food_name,
+                kcal=item.kcal,
+                protein_g=item.protein_g,
+                carbs_g=item.carbs_g,
+                fat_g=item.fat_g,
+                meal_type=item.meal_type or "meal",
+                eaten_at=when,
+                confirmed=True,
+                source=item.source or "app",
+                updated_at=stamp,
+                created_at=stamp,
+            )
+            session.add(row)
+            meals_by_client[item.client_id] = row
+        else:
+            row.food_name = item.food_name
+            row.kcal = item.kcal
+            row.protein_g = item.protein_g
+            row.carbs_g = item.carbs_g
+            row.fat_g = item.fat_g
+            row.meal_type = item.meal_type or "meal"
+            row.eaten_at = when
+            row.confirmed = True
+            row.source = item.source or "app"
+            row.updated_at = stamp
+            session.add(row)
+
+    # weights
+    weights_by_client = {
+        r.client_id: r
+        for r in session.exec(select(WeightLog).where(WeightLog.user_id == user.id, WeightLog.client_id != "")).all()
+    }
+    for item in payload.weights:
+        if item.client_id in deleted_weight_ids:
+            continue
+        row = weights_by_client.get(item.client_id)
+        measured = _to_utc(item.measured_at) or stamp
+        if row is None:
+            row = WeightLog(
+                user_id=user.id,
+                client_id=item.client_id,
+                weight_kg=item.weight_kg,
+                note=item.note,
+                source=item.source or "app",
+                created_at=measured,
+                updated_at=stamp,
+            )
+            session.add(row)
+            weights_by_client[item.client_id] = row
+        else:
+            row.weight_kg = item.weight_kg
+            row.note = item.note
+            row.created_at = measured
+            row.updated_at = stamp
+            session.add(row)
+
+    # exercises
+    exercises_by_client = {
+        r.client_id: r
+        for r in session.exec(select(ExerciseLog).where(ExerciseLog.user_id == user.id, ExerciseLog.client_id != "")).all()
+    }
+    for item in payload.exercises:
+        if item.client_id in deleted_exercise_ids:
+            continue
+        row = exercises_by_client.get(item.client_id)
+        started = _to_utc(item.started_at) or stamp
+        if row is None:
+            row = ExerciseLog(
+                user_id=user.id,
+                client_id=item.client_id,
+                activity=item.activity,
+                duration_min=item.duration_min,
+                intensity=item.intensity,
+                kcal_burned=item.kcal_burned,
+                kcal_estimated=False,
+                note=item.note,
+                source="app",
+                started_at=started,
+                updated_at=stamp,
+            )
+            session.add(row)
+            exercises_by_client[item.client_id] = row
+        else:
+            row.activity = item.activity
+            row.duration_min = item.duration_min
+            row.intensity = item.intensity
+            row.kcal_burned = item.kcal_burned
+            row.kcal_estimated = False
+            row.note = item.note
+            row.started_at = started
+            row.updated_at = stamp
+            session.add(row)
+
+    # 3) profile / goal docs (last-write-wins by updatedAt inside the JSON)
+    for key, incoming in (("profile", payload.profile), ("goal", payload.goal)):
+        if not isinstance(incoming, dict):
+            continue
+        doc = session.exec(select(SyncDoc).where(SyncDoc.user_id == user.id, SyncDoc.key == key)).first()
+        incoming_ts = _doc_ts(incoming.get("updatedAt"))
+        current_ts = _to_utc(doc.updated_at) if doc and doc.updated_at else None
+        if doc is None or current_ts is None or incoming_ts >= current_ts:
+            payload_json = json.dumps(incoming, ensure_ascii=False)
+            if doc is None:
+                session.add(SyncDoc(user_id=user.id, key=key, payload_json=payload_json, updated_at=stamp))
+            else:
+                doc.payload_json = payload_json
+                doc.updated_at = stamp
+                session.add(doc)
+            if key == "profile":
+                _mirror_profile_doc(session, user, incoming)
+            else:
+                _mirror_goal_doc(session, user, incoming)
+
+    session.commit()
+
+    # 4) backfill client_id on legacy rows (records created before sync existed)
+    changed = False
+    for model in (MealLog, WeightLog, ExerciseLog):
+        legacy = session.exec(select(model).where(model.user_id == user.id, model.client_id == "")).all()
+        for row in legacy:
+            row.client_id = str(uuid.uuid4())
+            if row.updated_at is None:
+                row.updated_at = row.created_at
+            session.add(row)
+            changed = True
+    if changed:
+        session.commit()
+
+    # 5) return the merged truth
+    meals = session.exec(
+        select(MealLog).where(MealLog.user_id == user.id).order_by(MealLog.eaten_at.desc(), MealLog.created_at.desc())
+    ).all()
+    weights = session.exec(select(WeightLog).where(WeightLog.user_id == user.id).order_by(WeightLog.created_at.desc())).all()
+    exercises = session.exec(
+        select(ExerciseLog).where(ExerciseLog.user_id == user.id).order_by(ExerciseLog.created_at.desc())
+    ).all()
+    docs = {
+        d.key: json.loads(d.payload_json)
+        for d in session.exec(select(SyncDoc).where(SyncDoc.user_id == user.id)).all()
+    }
+    return {
+        "server_time": stamp.isoformat(),
+        "meals": [
+            {
+                "id": m.id,
+                "client_id": m.client_id,
+                "food_name": m.food_name,
+                "kcal": m.kcal,
+                "protein_g": m.protein_g,
+                "carbs_g": m.carbs_g,
+                "fat_g": m.fat_g,
+                "meal_type": m.meal_type,
+                "source": m.source,
+                "eaten_at": _iso(m.eaten_at or m.created_at),
+                "created_at": _iso(m.created_at),
+            }
+            for m in meals
+        ],
+        "weights": [
+            {
+                "id": w.id,
+                "client_id": w.client_id,
+                "weight_kg": w.weight_kg,
+                "note": w.note,
+                "source": w.source,
+                "measured_at": _iso(w.created_at),
+                "created_at": _iso(w.created_at),
+            }
+            for w in weights
+        ],
+        "exercises": [
+            {
+                "id": e.id,
+                "client_id": e.client_id,
+                "activity": e.activity,
+                "duration_min": e.duration_min,
+                "intensity": e.intensity,
+                "kcal_burned": e.kcal_burned,
+                "kcal_estimated": e.kcal_estimated,
+                "note": e.note,
+                "started_at": _iso(e.started_at or e.created_at),
+                "created_at": _iso(e.created_at),
+            }
+            for e in exercises
+        ],
+        "profile": docs.get("profile"),
+        "goal": docs.get("goal"),
+    }
