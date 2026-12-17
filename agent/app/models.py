@@ -220,6 +220,8 @@ class MealCreate(BaseModel):
     fat_g: float = Field(default=0, ge=0, le=500)
     meal_type: str = Field(default="meal", max_length=20)
     eaten_at: datetime | None = None
+    # 来源只允许 web / vision，由服务端写入 source 字段
+    source: str = Field(default="web", pattern="^(web|vision)$")
 
 
 class MealUpdate(BaseModel):
@@ -365,3 +367,8 @@ class VisionVideoRequest(BaseModel):
 class VisionVideoResult(BaseModel):
     frames: list[dict]
     summary: str
+    activity: dict = Field(default_factory=dict)       # {is_exercise, name, confidence}
+    issues: list[str] = Field(default_factory=list)    # 动作/场景里观察到的问题
+    suggestions: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+    disclaimer: str = "以上为 AI 对关键帧的估算与观察，不是专业动作评估或医疗建议；无法从画面确认的信息已标注不确定。"

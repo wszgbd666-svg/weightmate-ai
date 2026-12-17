@@ -28,6 +28,12 @@
           <input type="checkbox" id="tts-toggle" checked />
           <span>语音播报</span>
         </label>
+        <button class="icon-btn" id="tts-stop" title="停止朗读" hidden>⏹</button>
+        <label class="switch">
+          <input type="checkbox" id="voice-auto" checked />
+          <span>识别后自动发送</span>
+        </label>
+        <button id="btn-new-session" class="link-btn" title="清空当前会话并开始新的对话">新会话</button>
         <span id="conn-status" class="pill pill-warn">连接中…</span>
       </div>
     </header>
@@ -39,20 +45,21 @@
         <div class="composer">
           <div class="chips" id="quick-chips">
             <button class="chip" data-text="帮我记录：午饭吃了番茄炒蛋盖饭 650 千卡">记录午饭</button>
+            <button class="chip" data-text="我最近一周体重下降了吗？">体重趋势</button>
             <button class="chip" data-text="我偏寒湿体质，适合练什么功法？">体质与功法</button>
             <button class="chip" data-text="算一下我的基础代谢：男 30 岁 175cm 72kg 轻度活动">算基础代谢</button>
             <button class="chip" data-text="今天吃了多少？">今日汇总</button>
           </div>
           <div class="input-row">
             <input type="file" id="file-image" accept="image/*" hidden />
-            <input type="file" id="file-video" accept="video/*" hidden />
+            <input type="file" id="file-video" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
             <button class="icon-btn" id="btn-image" title="上传食物图片识别">📷</button>
-            <button class="icon-btn" id="btn-video" title="上传视频关键帧分析">🎬</button>
+            <button class="icon-btn" id="btn-video" title="上传运动视频做关键帧分析（≤50MB、≤120 秒）">🎬</button>
             <button class="icon-btn" id="btn-mic" title="语音输入">🎤</button>
-            <input id="input-text" type="text" placeholder="问我：记录饮食、查汇总、问体质和功法…" autocomplete="off" />
+            <input id="input-text" type="text" placeholder="问我：记录饮食、查体重趋势、问体质和功法…" autocomplete="off" />
             <button class="send-btn" id="btn-send">发送</button>
           </div>
-          <p class="hint" id="hint">提示：写入类操作会先弹出确认卡片，确认后才保存；麦克风使用浏览器 Web Speech API，回复播报使用 speechSynthesis。示例账号 demo。</p>
+          <p class="hint" id="hint">提示：写入类操作会先弹出确认卡片，确认后才保存；语音识别使用浏览器 Web Speech API（Chrome / Edge），可在上方关闭「识别后自动发送」。</p>
         </div>
       </section>
 
@@ -79,14 +86,28 @@
           </ul>
         </div>
 
+        <div class="card">
+          <div class="card-head">
+            <h2>历史报告</h2>
+            <span>
+              <button id="btn-gen-report" class="link-btn">生成今日</button>
+              <button id="btn-reports" class="link-btn">刷新</button>
+            </span>
+          </div>
+          <ul id="report-list" class="report-list">
+            <li class="empty">加载中…</li>
+          </ul>
+          <pre id="report-detail" class="report-detail" hidden></pre>
+        </div>
+
         <div class="card tips">
           <h2>它能做什么</h2>
           <ul>
             <li><b>Function Calling</b>：记录饮食 / 体重 / 运动（需确认）+ 查资料 / 体重趋势 / 热量分析 / 每日总结</li>
-            <li><b>RAG</b>：检索营养与中医养生知识库并标注来源</li>
-            <li><b>语音</b>：麦克风输入 + 回复朗读</li>
-            <li><b>视觉</b>：食物照片识别热量；视频抽帧分析动作</li>
-            <li><b>数据库</b>：SQLModel + SQLite 增删改查</li>
+            <li><b>RAG</b>：检索营养、运动、中医养生知识库并标注来源</li>
+            <li><b>语音</b>：麦克风输入（自动发送可关）+ 回复朗读（可停止）</li>
+            <li><b>视觉</b>：食物照片识别（可修改后保存）；视频抽 4 帧做结构化分析</li>
+            <li><b>数据</b>：SQLModel + SQLite；写入可镜像到 App 的 Supabase</li>
           </ul>
         </div>
       </aside>

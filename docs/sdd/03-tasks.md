@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.1（2026-12-17） |
+| 文档版本 | v1.2（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md`；设计 `docs/sdd/02-design.md` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai （分支 `feat/agent-fastapi` → `main`） |
 
@@ -123,3 +123,33 @@ $ cd agent && python -m pytest -q
 - App 同步（Supabase 数据层适配、步数上传、APK 重打）— 见用户确认后的 D2 方案。
 - 语音链路完善（自动发送、失败提示、停止朗读）、图片结果可编辑与 `AI 估算` 标注、视频校验/结构化/落库 — 第三阶段。
 - `demo` 免密 token 收敛（D5）、Python CI job、移动端 1.3.2 推送 GitHub（第四阶段）。
+
+
+---
+
+## 7. v1.2 任务跟踪（第三阶段第一批，2026-12-17）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | GitHub 提交 |
+| --- | --- | --- | --- | --- | --- |
+| T3-01 | 语音全链路：状态机、自动发送开关、错误映射、停止朗读、防重复触发 | F-23 | ✅ | `agent/static/app.js` `index.html` `style.css` | `feat/phase3-ux-sync` |
+| T3-02 | 图片识别结果可编辑 + AI 估算标注 + `source=vision` 落库 | F-24、US-07 | ✅ | `agent/static/app.js` `agent/app/models.py` `agent/app/main.py` | 同上 |
+| T3-03 | 视频校验（类型/大小/时长）+ 4 帧 + 结构化分析 + 低置信降级 + 记为运动 | F-25 | ✅ | `agent/app/vision.py` `agent/app/models.py` `agent/static/app.js` | 同上 |
+| T3-04 | 历史每日报告面板（近 7 天、展开全文、生成今日） | F-26 | ✅ | `agent/static/app.js` `index.html` `style.css` | 同上 |
+| T3-05 | 服务端会话恢复 + 新会话 | F-27 | ✅ | `agent/static/app.js` | 同上 |
+| T3-06 | App Supabase 镜像同步（饮食/体重/运动/资料/目标；去重不重复镜像；失败不影响主流程） | F-28 | ✅ | `agent/app/sync.py` `agent/app/main.py` `agent/app/config.py` `.env.example` `agent/tests/test_sync.py` | 同上 |
+| T3-07 | 测试补充（同步映射 7 + 视频结构化 4 + 接口 1）与文档同步 | — | ✅ | `agent/tests/test_vision.py` `agent/tests/test_api_extra.py` `agent/README.md` `docs/sdd/*` | 同上 |
+
+### 7.1 验证记录（本地，2026-12-17）
+
+```
+$ cd agent && python -m pytest -q
+59 passed, 1 warning in 3.17s
+$ node --check agent/static/app.js
+app.js syntax ok
+```
+
+### 7.2 本批未完成（进入下一批）
+
+- **App 端代码改动与 APK 重打**：`03-mobile-wm-src` 里把步数上传到 `PUT /api/steps`、教练页对接智能体（可选）、并把 1.3.2 源码推送 GitHub；镜像同步的真实联调需要在服务器 `.env` 配置 Supabase 服务端 key 与 `SUPABASE_USER_MAP`。
+- 真机/浏览器手测语音与视觉（需要模型 Key 与麦克风/摄像头）。
+- 第四阶段：`demo` 免密 token 收敛、CI 增加 Python job、移动端推送 GitHub、备份脚本。

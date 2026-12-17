@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.1（2026-12-17） |
+| 文档版本 | v1.2（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md` v1.0 |
 | 代码目录 | `agent/`（Python 3.10 + FastAPI） |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -368,3 +368,39 @@ event: error    {"type":"error","message":"对话中断，请稍后重试"}   # 
 - `POST /api/summary/run`、`scheduler.generate_daily_summaries(user_id=None)` 按用户作用域执行；`run_missed_summary_if_needed()` 在启动时补跑当天缺失报告。
 - `run_agent_events` 捕获所有异常并转为可读 fallback + `done`；`/api/chat/stream` 的生成器再包一层 `try/except` 发送 `event: error`。
 - 视觉接口与工具层保持原有降级语义（503/502）。
+
+
+---
+
+## 13. v1.2 设计变更（2026-12-17）
+
+### 13.1 前端（`agent/static/`）
+
+- `app.js` 重写为状态驱动的单页：`voice = { mode: 'idle'|'starting'|'listening', finalText, error }`；识别 `onresult` 同时处理 final/interim 并预览；`onend` 在无错误时按「识别后自动发送」开关决定自动 `sendMessage` 或保留输入；`onerror` 映射 `VOICE_ERRORS` 中文文案；录音中按钮显示 ⏹ 且禁止重复 `start()`。
+- TTS：`speechSynthesis` 朗读增加 `onstart/onend/onerror` 维护 `speaking` 状态，`#tts-stop` 按钮按状态显隐；`sendMessage` 开头与关闭开关时调用 `stopSpeaking()`。
+- 图片卡片：`renderFoodCard` 渲染 `form-grid` 表单（6 个字段）与「确认并记录 / 不记录」；保存走 `POST /api/logs/meals` 并带 `source:'vision'`；校验名称非空、热量 0–5000。
+- 视频：`extractVideoFrames` 先读 `duration` 校验 ≤120 秒、宽高非零，抽 4 帧（5/35/65/95%）；`renderVideoCard` 按结构化字段渲染徽标/问题/建议/免责声明，置信度 <0.3 显示「无法确认」；「记为运动」表单调用 `POST /api/logs/exercises`。
+- 会话：`session_id` 存 `localStorage('wm.agent.session.v1')`；初始化时 `GET /api/chat/history` 恢复气泡；「新会话」`DELETE /api/chat/history` 后换新 id。
+- 历史报告面板：`loadReports()` → `GET /api/reports/daily?days=7`；`generateTodayReport()` → `PUT /api/reports/daily/{today}`。
+
+### 13.2 视频结构化（`app/vision.py`）
+
+- `FRAME_PROMPT` 改为要求只输出 JSON：`{summary, activity:{is_exercise,name,confidence}, issues[], suggestions[]}`；明确「看不清就填无法确认、confidence ≤0.3、不编造次数/时长/器材、不诊断」。
+- `analyze_video_frames` 用 `_extract_json` 容错解析；非 JSON 时保留原始文本但结构置空（`name="无法确认"`）；`confidence<0.3` 时强制 `name="无法确认"`；`issues/suggestions` 截断到 5 条×160 字；统一附 `VIDEO_DISCLAIMER`。
+
+### 13.3 App 同步镜像（`app/sync.py`）
+
+- `SupabaseSink(base_url, service_key, user_map, transport)`：`enabled = 三项配置齐全`；`user_map` 支持 JSON 或 `demo=uuid,demo2=uuid2`。
+- 通过 PostgREST（`/rest/v1/...`，`apikey` + `Authorization: Bearer <service_role>`）写入，不拼接 SQL：
+  - 饮食 → `POST food_records`：`consumed_at`、`meal_type`（`meal→snack`）、`name`、`kcal`、`protein_g`、`carbs_g`、`fat_g`、`source`（`vision→ai_estimate`，其余 `manual`）；
+  - 体重 → `POST weight_records`：`measured_at`、`weight_kg`（保留 1 位）、`source=manual`；
+  - 运动 → `POST exercise_records`：`started_at`、`type`（关键词映射 `running/walking/cycling/swimming/strength/yoga/workout/other`）、`duration_min`、`intensity`、`kcal_burned`（取整）、`source`（估算→`formula`，否则 `manual`）；
+  - 资料 → `POST user_profiles?on_conflict=id`（`Prefer: resolution=merge-duplicates`）仅写 `activity_level`/`timezone`/`updated_at`；
+  - 目标 → `PATCH health_goals?user_id=eq.<uuid>&is_active=eq.true` 仅更新 `type`/`target_weight_kg`/`weekly_rate_kg`（不凭空创建缺起始体重的目标）。
+- 触发点：`POST /api/chat/confirm` 执行成功且非 `deduplicated` 时 `push_tool_result`；`POST /api/logs/meals`、`POST /api/logs/weights`、`POST /api/logs/exercises`、`PUT /api/profile` 成功后 `_mirror_call(...)`。所有镜像调用包在 `_mirror_call` 中，异常仅记日志。
+- 环境变量：`SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_USER_MAP`（见 `.env.example`）。
+- 边界：App → 智能体方向的步数由 `PUT /api/steps` 上传；其余读方向仍以智能体 SQLite 为准（双向实时合并列入后续迭代，避免未验证的跨库读合并）。
+
+### 13.4 测试
+
+`agent/tests` 共 59 个用例（新增 `test_sync.py` 7 个、`test_vision.py` 4 个、`test_api_extra.py` 追加 1 个）。

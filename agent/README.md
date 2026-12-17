@@ -6,7 +6,7 @@
 - 接口文档（自动生成）：`/agent/docs`（FastAPI Swagger UI），`/agent/openapi.json`
 - SDD 文档：`../docs/sdd/01-spec.md`、`02-design.md`、`03-tasks.md`、`04-product-analysis.md`
 
-## 功能一览（v1.1）
+## 功能一览（v1.2）
 
 | 能力 | 实现 |
 | --- | --- |
@@ -17,14 +17,15 @@
 | 幂等 | 10 分钟内同一天重复提交相同饮食/体重/运动 → 返回已有记录（`deduplicated:true`） |
 | 服务端记忆 | `chat_logs` 按 `session_id` 存取，最近 8 轮自动进入上下文；`user_profiles` + `user_memories`（只存用户确认过的偏好）注入系统提示词 |
 | RAG | 自实现 TF-IDF（中文 2-gram 去停用词 + 标题加权 + 同义词扩展 + 最低分阈值 0.08），知识库 6 类 39 块，回答附来源；低置信度返回 `low_confidence:true`，提示模型不得编造来源 |
-| 语音输入 / 朗读 | 浏览器 Web Speech API（`SpeechRecognition`，zh-CN）与 `speechSynthesis`（可开关） |
-| 图片识别 | 食物照片 → 菜品 / 热量 / 蛋白质·碳水·脂肪 / 置信度 / 建议 |
-| 视频识别 | 浏览器 `<video>`+`<canvas>` 抽 3 个关键帧 → 视觉模型分析动作与场景 |
+| 语音输入 / 朗读 | 完整链路：状态机（聆听中/自动发送/失败提示按 `not-allowed` `no-speech` `audio-capture` `network` 等映射中文提示）+ `speechSynthesis` 朗读 + 「停止朗读」按钮 + 「识别后自动发送」开关（可关） |
+| 图片识别 | 上传前校验类型与大小 → 菜品 / 热量 / 蛋白质·碳水·脂肪 / 置信度 / 建议 → **可编辑表单**（名称/热量/三大营养素/餐次）→ 标注「AI 估算，仅供参考」→ 确认保存（`source=vision`）或放弃 |
+| 视频识别 | 前端校验类型/≤50MB/≤120 秒 → 抽 4 帧 → 视觉模型返回**结构化 JSON**（summary / activity{is_exercise,name,confidence} / issues / suggestions）→ 置信度 <0.3 或无法确认时显示「无法确认」不编造动作；可「记为运动」写入 `exercise_logs`（消耗按公式估算）；附免责声明 |
 | 每日报告 | `generate_daily_summary` 工具与 `PUT /api/reports/daily/{day}`：饮食、运动、步数、体重、目标完成度、缺失项、次日建议（模板化，基于真实数据）；每天 21:00 由 `scheduler.py` 生成，启动时补跑漏掉的当天报告 |
+| App 同步 | 可选：配置 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` 后，智能体确认写入的饮食/体重/运动/资料/目标会以 `service_role` 镜像到 App 的 Supabase 表（`food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`），失败只记日志不影响主流程；未配置时完全关闭 |
 | 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
 | 鉴权 | `POST /api/auth/token` 签发 HMAC-SHA256 Bearer token；除 `/api/health`、`/api/auth/token`、`/`、`/static/*` 外均需 Bearer |
 | 异常处理 | 统一 422/500 JSON；SSE 生成器异常发 `event: error`；工具异常不泄漏内部信息；WebSocket 单轮失败不断开 |
-| 前端 | `static/` 单页：聊天、确认卡片、工具 ✓/✗ 标识、语音、上传、今日汇总侧栏、SSE/WS 切换 |
+| 前端 | `static/` 单页：聊天（SSE/WS）、确认卡片、工具 ✓/✗ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总、历史报告面板（近 7 天，可展开全文）、服务端会话恢复与「新会话」 |
 
 ## 目录结构
 
@@ -82,6 +83,7 @@ uvicorn app.main:app --reload --port 8003
 | `SEARXNG_URL` | 空 | 配置后启用 `web_search` 工具 |
 | `MAX_UPLOAD_MB` | `20` | 上传大小限制 |
 | `ROOT_PATH` | 空 | 子路径部署（如 `/agent`）时设置 |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` | 空 | 可选：把智能体写入镜像到 App 的 Supabase；`SUPABASE_USER_MAP` 例 `{"demo":"<auth用户UUID>"}` |
 
 ## 主要接口（v1.1 新增/变更）
 
@@ -103,10 +105,10 @@ uvicorn app.main:app --reload --port 8003
 ## 测试
 
 ```bash
-cd agent && pytest -q          # 47 passed
+cd agent && pytest -q          # 59 passed
 ```
 
-测试把 `LLM_API_KEY` 置空并使用独立 `tests/test_agent.db`，不访问外网。覆盖：健康检查/鉴权/越权、饮食与体重 CRUD（含 PATCH/DELETE）、14 个工具的校验-执行-幂等、脚本化假 LLM 下的工具循环（实时事件顺序、确认/取消/重放、无效参数、异常降级、SSE error、WebSocket）、服务端记忆与会话隔离、每日报告与 `/api/summary/run` 作用域、旧库原地迁移、RAG 18 条查询回归。
+测试把 `LLM_API_KEY` 置空并使用独立 `tests/test_agent.db`，不访问外网（Supabase 镜像用 `httpx.MockTransport`，视觉模型用 mock）。覆盖：健康检查/鉴权/越权、饮食与体重 CRUD（含 PATCH/DELETE）、14 个工具的校验-执行-幂等、脚本化假 LLM 下的工具循环（实时事件顺序、确认/取消/重放、无效参数、异常降级、SSE error、WebSocket）、服务端记忆与会话隔离、每日报告与 `/api/summary/run` 作用域、旧库原地迁移、RAG 18 条查询回归、Supabase 镜像字段映射/去重不镜像/失败吞掉、视频结构化解析与低置信降级。
 
 ## 部署（生产）
 
@@ -129,7 +131,7 @@ nginx -t && systemctl reload nginx
 
 ```bash
 curl https://app.zhinengzhuli.xyz/agent/api/health
-# {"status":"ok","llm_configured":true,"vision_configured":true,"knowledge_chunks":39,"model":"deepseek-flash","version":"1.1.0"}
+# {"status":"ok","llm_configured":true,"vision_configured":true,"knowledge_chunks":39,"model":"deepseek-flash","version":"1.2.0"}
 ```
 
 ## 演示步骤（约 2 分钟）
