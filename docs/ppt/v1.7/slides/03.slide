@@ -1,0 +1,128 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', color: '#1A2420', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
+
+        <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>02 · 功能清单与整体方案</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+        </Box>
+        <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
+
+        <Text style={{ marginTop: 16, fontSize: 36, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            六类能力，一个页面走完「说 → 确认 → 入账 → 看板」
+        </Text>
+
+        <Box style={{ marginTop: 18, height: 450, flexDirection: 'row', gap: 28 }}>
+
+            <Box style={{ width: 622, height: 450, background: '#F0F7F3', borderRadius: 14, padding: '20px 22px', flexDirection: 'column' }}>
+                <Box style={{ height: 26, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36' }}>一次典型对话的五个环节</Text>
+                    <Text style={{ fontSize: 14, color: '#5E7168' }}>写操作不直接落库</Text>
+                </Box>
+
+                <Box style={{ marginTop: 12, flexDirection: 'column', gap: 8 }}>
+
+                    <Box style={{ height: 70, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 28, height: 28, borderRadius: 14, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 2 }}>
+                            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>1</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>说 / 拍 / 传</Text>
+                            <Text style={{ fontSize: 15.5, color: '#3F524A', lineHeight: 1.5, marginTop: 2 }}>
+                                语音或文字「午饭鸡胸肉沙拉 420 千卡」，也可上传食物照片或练功视频
+                            </Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 70, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 28, height: 28, borderRadius: 14, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 2 }}>
+                            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>2</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>工具调用</Text>
+                            <Text style={{ fontSize: 15.5, color: '#3F524A', lineHeight: 1.5, marginTop: 2 }}>
+                                14 个常驻工具 + 可选联网搜索；模型最多规划 4 轮，参数由 Pydantic 校验
+                            </Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 70, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 28, height: 28, borderRadius: 14, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 2 }}>
+                            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>3</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>确认令牌</Text>
+                            <Text style={{ fontSize: 15.5, color: '#3F524A', lineHeight: 1.5, marginTop: 2 }}>
+                                写操作先弹确认卡片：5 分钟一次性令牌；取消不落库，重复确认去重
+                            </Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 70, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 28, height: 28, borderRadius: 14, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 2 }}>
+                            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>4</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>落库 SQLite</Text>
+                            <Text style={{ fontSize: 15.5, color: '#3F524A', lineHeight: 1.5, marginTop: 2 }}>
+                                确认后写入 meal_logs / exercise_logs，source 标注 web / vision / app
+                            </Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 70, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 28, height: 28, borderRadius: 14, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 2 }}>
+                            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>5</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>汇总与看板</Text>
+                            <Text style={{ fontSize: 15.5, color: '#3F524A', lineHeight: 1.5, marginTop: 2 }}>
+                                今日摄入、蛋白、步数、运动与 BMR / TDEE 目标实时重算，档案可编辑
+                            </Text>
+                        </Box>
+                    </Box>
+
+                </Box>
+            </Box>
+
+            <Box style={{ width: 510, height: 450, flexDirection: 'column' }}>
+
+                <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>对话协议</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>SSE 流式 + WebSocket 双通道；tool / confirm / citation / delta / done 事件</Text>
+                </Box>
+
+                <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>知识库 RAG</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>自研 TF-IDF（中文 2-gram + 同义词）6 类 39 个知识块，附来源与低置信提示</Text>
+                </Box>
+
+                <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>语音能力</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>Web Speech 识别后自动发送 + speechSynthesis 朗读/停止；App 原生识别与 TTS</Text>
+                </Box>
+
+                <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>视觉理解</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>照片估算数值可改后写饮食；视频抽 4 帧做结构化动作分析与建议</Text>
+                </Box>
+
+                <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>账号同步</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>邮箱 + 密码；/api/sync 按 client_id 幂等 upsert、墓碑优先、文档 LWW</Text>
+                </Box>
+
+                <Box style={{ height: 75, paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>看板导出</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>能量目标 / 体重曲线 / 7 日热量 / 步数；档案目标弹窗、最近会话、CSV</Text>
+                </Box>
+
+            </Box>
+        </Box>
+
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>03 / 09</Text>
+        </Box>
+
+    </Box>
+</Slide>

@@ -1,0 +1,115 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', color: '#1A2420', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
+
+        <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>07 · 双创特色与商业分析</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+        </Box>
+        <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
+
+        <Text style={{ marginTop: 16, fontSize: 36, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            更低成本、更可信，才有人愿意持续用
+        </Text>
+        <Text style={{ marginTop: 6, fontSize: 17, color: '#3F524A', lineHeight: 1.45 }}>
+            竞品、创新点、收入与成本：一人团队也能跑通的轻模式
+        </Text>
+
+        <Box style={{ marginTop: 14, height: 424, flexDirection: 'row', gap: 28 }}>
+
+            <Box style={{ width: 660, height: 424, flexDirection: 'column' }}>
+
+                <Box style={{ height: 236, border: '1px solid #D6E0DB', borderRadius: 12, overflow: 'hidden', flexDirection: 'column' }}>
+                    <Box style={{ height: 36, background: '#124B36', flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ width: 132, paddingLeft: 14, fontSize: 14.5, fontWeight: 'bold', color: '#FFFFFF' }}>对象</Text>
+                        <Text style={{ width: 232, fontSize: 14.5, fontWeight: 'bold', color: '#FFFFFF' }}>强项</Text>
+                        <Text style={{ width: 292, fontSize: 14.5, fontWeight: 'bold', color: '#FFFFFF' }}>短板 / 差异</Text>
+                    </Box>
+
+                    <Box style={{ height: 50, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 132, paddingLeft: 14, fontSize: 14.5, fontWeight: 'bold', color: '#1A2420' }}>薄荷健康</Text>
+                        <Text style={{ width: 232, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>食物库大、记录工具成熟</Text>
+                        <Text style={{ width: 292, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>手动查库为主，缺体质 / 练功内容与个人数据闭环</Text>
+                    </Box>
+
+                    <Box style={{ height: 50, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 132, paddingLeft: 14, fontSize: 14.5, fontWeight: 'bold', color: '#1A2420' }}>Keep</Text>
+                        <Text style={{ width: 232, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>课程与内容强、品牌认知高</Text>
+                        <Text style={{ width: 292, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>不记饮食营养，AI 不掌握个人记录</Text>
+                    </Box>
+
+                    <Box style={{ height: 50, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 132, paddingLeft: 14, fontSize: 14.5, fontWeight: 'bold', color: '#1A2420' }}>通用大模型</Text>
+                        <Text style={{ width: 232, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>对话自然、知识面广</Text>
+                        <Text style={{ width: 292, paddingRight: 10, fontSize: 14.5, color: '#3F524A', lineHeight: 1.35 }}>不知你吃了多少；写操作无确认、数据不落库</Text>
+                    </Box>
+
+                    <Box style={{ height: 50, background: '#F0F7F3', flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ width: 132, paddingLeft: 14, fontSize: 14.5, fontWeight: 'bold', color: '#124B36' }}>WeightMate AI</Text>
+                        <Text style={{ width: 232, paddingRight: 10, fontSize: 14.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.35 }}>对话即记录 + 39 块中医知识 + 语音 / 视觉 + 看板</Text>
+                        <Text style={{ width: 292, paddingRight: 10, fontSize: 14.5, color: '#124B36', lineHeight: 1.35 }}>一人项目，知识库与内容规模仍需扩展</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ marginTop: 14, height: 104, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 16px', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>创新 1 · 体质 × 营养：</span>39 个知识块带来源引用，不诊断不开方，减脂目标设热量下限。
+                    </Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>创新 2 · 多端同一账号：</span>网页看板 + App 原生语音 / 计步，client_id 幂等双向同步。
+                    </Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>创新 3 · 多模态入账闭环：</span>照片 / 视频识别先进入可编辑卡片，确认后才写入真实记录。
+                    </Text>
+                </Box>
+
+                <Box style={{ marginTop: 12, height: 52, background: '#124B36', borderRadius: 10, padding: '0 20px', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.3 }}>
+                        结论：把记录成本降到一句话，按 C 端订阅与 B 端 API 变现
+                    </Text>
+                </Box>
+
+            </Box>
+
+            <Box style={{ width: 472, height: 424, flexDirection: 'column' }}>
+
+                <Box style={{ height: 230, background: '#F0F7F3', borderRadius: 12, padding: 16, flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>四种收入</Text>
+                    <Box style={{ marginTop: 8, flexDirection: 'column' }}>
+                        <Box style={{ height: 42, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #D6E0DB' }}>
+                            <Text style={{ fontSize: 15.5, color: '#1A2420' }}>C 端订阅</Text>
+                            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1F6E4E' }}>18–28 元 / 月</Text>
+                        </Box>
+                        <Box style={{ height: 42, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #D6E0DB' }}>
+                            <Text style={{ fontSize: 15.5, color: '#1A2420' }}>增值方案</Text>
+                            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1F6E4E' }}>9.9–39 元 / 份</Text>
+                        </Box>
+                        <Box style={{ height: 42, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #D6E0DB' }}>
+                            <Text style={{ fontSize: 15.5, color: '#1A2420' }}>B 端 SaaS</Text>
+                            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1F6E4E' }}>5000–30000 元 / 年</Text>
+                        </Box>
+                        <Box style={{ height: 42, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 15.5, color: '#1A2420' }}>内容 / 课程分成</Text>
+                            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1F6E4E' }}>按合作约定</Text>
+                        </Box>
+                    </Box>
+                </Box>
+
+                <Box style={{ marginTop: 14, height: 180, border: '1px solid #D6E0DB', borderRadius: 12, padding: 16, flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>成本与落地路径</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', marginTop: 8, lineHeight: 1.55 }}>单台 2C/4G 服务器 + DeepSeek / 视觉按量计费</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.55 }}>SQLite 单文件 + 定时备份，个人 / 小团队可冷启动</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.55 }}>路径：课程与健身房 30 人试点 → 校园 / 康养机构 API</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2420', lineHeight: 1.55 }}>已有线上地址与 App，可直接扫码试用与收集反馈</Text>
+                </Box>
+
+            </Box>
+
+        </Box>
+
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>08 / 09</Text>
+        </Box>
+
+    </Box>
+</Slide>

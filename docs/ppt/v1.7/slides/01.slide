@@ -1,0 +1,65 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#0E3A2B', color: '#F2FBF6', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei', overflow: 'hidden' }}>
+    <Box style={{ position: 'relative', width: 1280, height: 720 }}>
+
+        <Box style={{ position: 'absolute', left: 742, top: -190, width: 760, height: 760, borderRadius: 380, background: 'radial-gradient(circle at 42% 42%, #1F684B 0%, #0E3A2B 68%)' }} />
+        <Box style={{ position: 'absolute', left: 1016, top: 44, width: 470, height: 470, borderRadius: 235, border: '1px solid rgba(190,232,212,0.14)' }} />
+        <Box style={{ position: 'absolute', left: 0, top: 0, width: 12, height: 720, background: '#2FA274' }} />
+
+        <Box style={{ position: 'absolute', left: 76, top: 62, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Box style={{ width: 34, height: 34, borderRadius: 9, background: '#2FA274', justifyContent: 'center', alignItems: 'center' }}>
+                <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>W</Text>
+            </Box>
+            <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#F2FBF6' }}>WeightMate AI</Text>
+            <Text style={{ fontSize: 16, color: '#9DC9B6' }}>健康管理智能体</Text>
+        </Box>
+
+        <Text style={{ position: 'absolute', left: 78, top: 150, fontSize: 16, color: '#8FE0BC', letterSpacing: 0.4 }}>
+            期末项目答辩 · 智能体开发技术（Python + FastAPI）
+        </Text>
+
+        <Text style={{ position: 'absolute', left: 72, top: 184, width: 640, fontSize: 84, lineHeight: 1.14, color: '#FFFFFF', fontFamily: 'SimSun', eaFontFamily: 'SimSun' }}>
+            健康管理智能体
+        </Text>
+
+        <Text style={{ position: 'absolute', left: 78, top: 300, fontSize: 52, fontWeight: 'bold', color: '#9FE0C3', lineHeight: 1.1 }}>
+            WeightMate AI
+        </Text>
+
+        <Text style={{ position: 'absolute', left: 80, top: 376, width: 560, fontSize: 17, color: '#B9DCCB', lineHeight: 1.45 }}>
+            A Function-Calling LLM Agent for Personal Health Management
+        </Text>
+
+        <Box style={{ position: 'absolute', left: 80, top: 424, width: 64, height: 3, background: '#2FA274' }} />
+
+        <Text style={{ position: 'absolute', left: 80, top: 446, width: 590, fontSize: 20, color: '#D6EEE2', lineHeight: 1.55 }}>
+            FastAPI · Function Calling · 中医养生知识库 RAG · 语音输入与朗读 · 食物照片与练功视频理解 · 手机与电脑双向同步
+        </Text>
+
+        <Text style={{ position: 'absolute', left: 80, top: 600, fontSize: 16, color: '#D2EBDD' }}>
+            在线演示   app.zhinengzhuli.xyz/agent/
+        </Text>
+        <Text style={{ position: 'absolute', left: 80, top: 630, fontSize: 16, color: '#B9DCCB' }}>
+            GitHub   github.com/wszgbd666-svg/weightmate-ai
+        </Text>
+        <Text style={{ position: 'absolute', left: 80, top: 664, fontSize: 15, color: '#8FB7A6' }}>
+            2026 年 12 月 · 课程期末项目答辩
+        </Text>
+
+        <Box style={{ position: 'absolute', left: 668, top: 110, width: 504, height: 306, borderRadius: 22, padding: 8, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(206,240,224,0.24)' }}>
+            <Box style={{ width: 488, height: 290, borderRadius: 15, overflow: 'hidden' }}>
+                <Image src="assets/rag_chat.jpg" style={{ width: 488, height: 290, objectFit: 'cover' }} />
+            </Box>
+        </Box>
+
+        <Box style={{ position: 'absolute', left: 738, top: 442, width: 470, height: 262, borderRadius: 20, padding: 8, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(206,240,224,0.24)' }}>
+            <Box style={{ width: 454, height: 246, borderRadius: 14, overflow: 'hidden' }}>
+                <Image src="assets/cover_dashboard.jpg" style={{ width: 454, height: 246, objectFit: 'cover' }} />
+            </Box>
+        </Box>
+
+        <Text style={{ position: 'absolute', left: 680, top: 78, fontSize: 14, color: '#8FC7B0' }}>
+            真实页面 · RAG 回答与来源引用
+        </Text>
+
+    </Box>
+</Slide>

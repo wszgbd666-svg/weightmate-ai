@@ -9,7 +9,7 @@
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
 | 关联文档 | `02-design.md`（技术设计）、`03-tasks.md`（任务拆解）、`04-product-analysis.md`（选题与商业分析）、`05-accounts-sync-dashboard.md`（v1.5–v1.6 增量设计）、`06-tdd.md`（TDD 测试驱动开发） |
 
-> 说明：按课程要求，本文档中所有「Git」均以 **GitHub** 指代：版本管理在 GitHub 上完成，提交历史、分支与 PR 均可公开追溯。
+> 说明：按课程要求，本文档与全项目中的版本管理平台统一写为 **GitHub**：仓库、提交历史、分支与 PR 均在 GitHub 上公开可追溯。
 
 ---
 

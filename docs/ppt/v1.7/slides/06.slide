@@ -1,0 +1,69 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', color: '#1A2420', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
+
+        <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>05 · 现场演示（2 分钟）</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+        </Box>
+        <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
+
+        <Text style={{ marginTop: 16, fontSize: 36, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            一条真实闭环：从一句话到看板数字
+        </Text>
+        <Text style={{ marginTop: 6, fontSize: 16.5, color: '#3F524A', lineHeight: 1.45 }}>
+            演示账号 demo2026@weightmate.cn · 基线 540 千卡 / 2 餐 · 步数 6,789 · 体重 72.5 kg · 全程约 2 分钟
+        </Text>
+
+        <Box style={{ marginTop: 14, height: 424, flexDirection: 'column' }}>
+
+            <Box style={{ height: 244, flexDirection: 'row', gap: 28 }}>
+
+                <Box style={{ width: 368, height: 244, flexDirection: 'column' }}>
+                    <Box style={{ width: 368, height: 196, borderRadius: 12, overflow: 'hidden', border: '1px solid #D6E0DB', background: '#F7FAF8' }}>
+                        <Image src="assets/confirm_chat.jpg" style={{ width: 368, height: 196, objectFit: 'cover' }} />
+                    </Box>
+                    <Text style={{ fontSize: 14.5, fontWeight: 'bold', color: '#124B36', marginTop: 6, lineHeight: 1.4 }}>① 确认卡片：午饭 420 千卡，汇总 540→960</Text>
+                </Box>
+
+                <Box style={{ width: 368, height: 244, flexDirection: 'column' }}>
+                    <Box style={{ width: 368, height: 196, borderRadius: 12, overflow: 'hidden', border: '1px solid #D6E0DB', background: '#F7FAF8' }}>
+                        <Image src="assets/food_chat.jpg" style={{ width: 368, height: 196, objectFit: 'cover' }} />
+                    </Box>
+                    <Text style={{ fontSize: 14.5, fontWeight: 'bold', color: '#124B36', marginTop: 6, lineHeight: 1.4 }}>② 照片识别：番茄炒蛋盖浇饭 480 千卡，可改后入账</Text>
+                </Box>
+
+                <Box style={{ width: 368, height: 244, flexDirection: 'column' }}>
+                    <Box style={{ width: 368, height: 196, borderRadius: 12, overflow: 'hidden', border: '1px solid #D6E0DB', background: '#F7FAF8' }}>
+                        <Image src="assets/video_chat.jpg" style={{ width: 368, height: 196, objectFit: 'cover' }} />
+                    </Box>
+                    <Text style={{ fontSize: 14.5, fontWeight: 'bold', color: '#124B36', marginTop: 6, lineHeight: 1.4 }}>③ 视频 4 帧：太极拳练习 90%，记运动 20 分钟</Text>
+                </Box>
+
+            </Box>
+
+            <Box style={{ marginTop: 14, height: 160, flexDirection: 'row', gap: 24 }}>
+
+                <Box style={{ width: 580, height: 160, borderRadius: 12, overflow: 'hidden', border: '1px solid #D6E0DB', background: '#F7FAF8' }}>
+                    <Image src="assets/dash_cards.jpg" style={{ width: 580, height: 160, objectFit: 'cover' }} />
+                </Box>
+
+                <Box style={{ width: 556, height: 160, background: '#F0F7F3', borderRadius: 12, padding: '14px 18px', flexDirection: 'column', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 15.5, color: '#1A2420', lineHeight: 1.55 }}>
+                        <span style={{ fontWeight: 'bold', color: '#124B36' }}>现场 7 步：</span>登录 → 记录午饭（确认卡片）→ 体质与功法（来源引用）→ 语音提问与朗读 → 照片识别 → 视频分析记运动 → 看板与档案
+                    </Text>
+                    <Text style={{ fontSize: 14.5, color: '#3F524A', lineHeight: 1.55, marginTop: 6 }}>
+                        <span style={{ fontWeight: 'bold', color: '#124B36' }}>备用录屏：</span>WeightMate-AI-2分钟备用演示.mp4（2:02 / 1080p）；视觉模型等待段 ×16 / ×15 加速并在画面标注；语音输入以现场真实麦克风为准
+                    </Text>
+                </Box>
+
+            </Box>
+
+        </Box>
+
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>06 / 09</Text>
+        </Box>
+
+    </Box>
+</Slide>

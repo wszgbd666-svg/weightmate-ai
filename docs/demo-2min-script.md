@@ -44,17 +44,17 @@
 - [ ] 段 4（30s）：食物照片识别 → 保存；练功视频 4 帧分析 → 记为运动；
 - [ ] 段 5（10s）：手机同步到网页（或网页改档案 → 手机「立即同步」）。
 
-录屏文件放桌面或 `docs/` 下，文件名如 `demo-backup.mp4`（视频较大，**不要提交进 Git 仓库**，U 盘/本机随身带即可）。
+录屏文件放桌面或 `docs/` 下，文件名如 `demo-backup.mp4`（视频较大，**不要提交进 GitHub 仓库**，U 盘/本机随身带即可）。
 
 ## 4. 已录制备用成片（2026-12-17）
 
-- **文件**：`WeightMate-AI-2分钟备用演示.mp4`（1920×1080 / 30fps / H.264 + AAC 48k，时长 **2:02**，约 10MB；存放于工作区与桌面，**不提交 Git**）。
+- **文件**：`WeightMate-AI-2分钟备用演示.mp4`（1920×1080 / 30fps / H.264 + AAC 48k，时长 **2:02**，约 10MB；存放于工作区与桌面，**不提交 GitHub**）。
 - **内容时间线**：片头 → 邮箱+密码登录 → 输入午饭并用确认卡片写入（汇总 540→960）→ RAG 知识库（带来源引用）→ 语音提问 + 语音朗读/停止 → 食物照片识别（估算可编辑，960→1440）→ 练功视频 4 帧动作分析并记为运动 → 数据看板 → 编辑档案与目标 → 片尾总结。
 - **录制方式**：`demo-recording/`（playwright-core 驱动本机 Edge 实时操作线上 https://app.zhinengzhuli.xyz/agent/，保存录屏帧与操作时间线，再由 ffmpeg 合成；叠加章节标签、中文字幕、加速标识与中文旁白）。等待云端视觉模型的 40s / 32s 片段分别做了 ×16 / ×15 加速，并在画面右下角标注。
 - **诚实说明**：
   - 语音提问段：录制机没有可用麦克风（浏览器 Web Speech 在该环境识别为乱码），该段识别文本由录制脚本注入页面事件触发；页面状态、自动发送、回复内容与 `speechSynthesis` 朗读开关均为真实页面逻辑。朗读音轨按真实回复文本后期合成。
   - 其余交互（登录、对话/工具调用/确认令牌、RAG 检索、图片与视频识别、看板、档案编辑）均为线上真实请求与真实模型返回。
   - **现场答辩请优先用真实麦克风演示语音输入**；备用录屏用于展示完整流程与多模态能力。
-- **复现**：`cd demo-recording && python build_video.py plan|assets|raw|main|cards|audio|mux`（依赖录制生成的 `events.json`、`frames/`、`frames.json`，位于工作区，不在 Git 仓库内）。
+- **复现**：`cd demo-recording && python build_video.py plan|assets|raw|main|cards|audio|mux`（依赖录制生成的 `events.json`、`frames/`、`frames.json`，位于工作区，不在 GitHub 仓库内）。
 - **演示账号**：`demo2026@weightmate.cn` / `WeightMate2026`（录屏完成后已重置为基线：今日 540 kcal / 2 餐、步数 6789、体重 72.5kg（12 条）、运动 2 条、最近会话 1 条）。
 - **顺带修复**：桌面端 `.app-shell` 由 `min-height: 100vh` 改为 `height: 100vh`（`agent/static/style.css`，`?v=20261217h`）——此前长对话会把页面撑高，把输入框和右侧汇总顶出屏幕；修复后聊天区内部滚动，输入框与右侧汇总始终留在视口内。已部署至服务器 `/opt/weightmate-agent/static`（备份 `/root/bak/weightmate-agent-static-20261217-1944.tar.gz`）。

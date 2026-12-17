@@ -1,0 +1,125 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', color: '#1A2420', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
+
+        <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>04 · 技术架构与关键实现</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+        </Box>
+        <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
+
+        <Text style={{ marginTop: 16, fontSize: 36, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            三层架构，四个机制撑住可靠写入与同步
+        </Text>
+        <Text style={{ marginTop: 6, fontSize: 17, color: '#3F524A', lineHeight: 1.45 }}>
+            网页与 App 共用一套 FastAPI 与 SQLite；nginx 保留 /agent/ 前缀转发到 127.0.0.1:8003
+        </Text>
+
+        <Box style={{ marginTop: 14, height: 422, flexDirection: 'row', gap: 28 }}>
+
+            <Box style={{ width: 636, height: 422, background: '#F0F7F3', borderRadius: 14, padding: 18, flexDirection: 'column' }}>
+
+                <Box style={{ height: 86, flexDirection: 'row', gap: 14 }}>
+                    <Box style={{ width: 293, height: 86, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: '10px 14px', flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>网页端 · /agent/</Text>
+                        <Text style={{ fontSize: 14, color: '#3F524A', marginTop: 4, lineHeight: 1.45 }}>原生 JS 单页 · SSE/WS · 语音与视觉 · 看板</Text>
+                    </Box>
+                    <Box style={{ width: 293, height: 86, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: '10px 14px', flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>手机 App · 1.5.1 / 20</Text>
+                        <Text style={{ fontSize: 14, color: '#3F524A', marginTop: 4, lineHeight: 1.45 }}>React Native · 计步 / 语音 / 拍照 · 同步</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 26, justifyContent: 'center', alignItems: 'center' }}>
+                    <FAIcon name='arrow-down' style={{ width: 15, height: 15, fill: '#4C9C7A' }} />
+                </Box>
+
+                <Box style={{ height: 64, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: '10px 14px', flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#1A2420', lineHeight: 1.35 }}>nginx :443 → /agent/ 保留前缀 → FastAPI 127.0.0.1:8003</Text>
+                    <Text style={{ fontSize: 13.5, color: '#5E7168', marginTop: 4, lineHeight: 1.4 }}>systemd weightmate-agent · HTML / 404 no-store · 静态资源版本参数防缓存</Text>
+                </Box>
+
+                <Box style={{ height: 26, justifyContent: 'center', alignItems: 'center' }}>
+                    <FAIcon name='arrow-down' style={{ width: 15, height: 15, fill: '#4C9C7A' }} />
+                </Box>
+
+                <Box style={{ height: 180, flexDirection: 'row', gap: 14 }}>
+                    <Box style={{ width: 360, height: 180, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: 12, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>应用 · FastAPI</Text>
+                        <Box style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>对话 SSE / WebSocket</Text>
+                            </Box>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>工具 · 确认令牌</Text>
+                            </Box>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>RAG 39 个知识块</Text>
+                            </Box>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>看板 / CSV / 会话</Text>
+                            </Box>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>同步 /api/sync</Text>
+                            </Box>
+                            <Box style={{ width: 158, height: 34, background: '#F0F7F3', borderRadius: 8, justifyContent: 'center', paddingLeft: 10 }}>
+                                <Text style={{ fontSize: 13.5, color: '#124B36', lineHeight: 1.2 }}>视觉 /api/vision</Text>
+                            </Box>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ width: 226, height: 180, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: 12, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>数据与模型</Text>
+                        <Text style={{ fontSize: 14, color: '#1A2420', marginTop: 8, lineHeight: 1.5 }}>SQLite agent.db</Text>
+                        <Text style={{ fontSize: 13.5, color: '#5E7168', lineHeight: 1.45 }}>users / profiles / meal / weight / exercise / step / sync</Text>
+                        <Text style={{ fontSize: 14, color: '#1A2420', marginTop: 6, lineHeight: 1.45 }}>deepseek-flash</Text>
+                        <Text style={{ fontSize: 14, color: '#1A2420', lineHeight: 1.45 }}>视觉模型（照片 / 4 帧）</Text>
+                    </Box>
+                </Box>
+
+            </Box>
+
+            <Box style={{ width: 496, height: 422, flexDirection: 'column', gap: 5 }}>
+
+                <Box style={{ height: 100, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ width: 26, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>01</Text>
+                    <Box style={{ flex: 1, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>确认令牌：写入先问一句</Text>
+                        <Text style={{ fontSize: 15.5, color: '#3F524A', marginTop: 3, lineHeight: 1.5 }}>写工具先返回确认卡片与 5 分钟一次性令牌；取消不落库，同一令牌重复确认只执行一次。</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 100, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ width: 26, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>02</Text>
+                    <Box style={{ flex: 1, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>同步幂等：删除有墓碑</Text>
+                        <Text style={{ fontSize: 15.5, color: '#3F524A', marginTop: 3, lineHeight: 1.5 }}>App 生成 UUID 作 client_id，按 (user_id, client_id) upsert；同请求墓碑优先，文档按 updatedAt 后写覆盖。</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 100, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ width: 26, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>03</Text>
+                    <Box style={{ flex: 1, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>看板公式：每个目标算得出</Text>
+                        <Text style={{ fontSize: 15.5, color: '#3F524A', marginTop: 3, lineHeight: 1.5 }}>BMR = 10W + 6.25H − 5A + s；TDEE = BMR × 活动系数；减脂缺口 400 kcal，男性下限 1500 kcal。</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 100, paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ width: 26, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>04</Text>
+                    <Box style={{ flex: 1, flexDirection: 'column' }}>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>安全边界：口令与令牌都不可逆</Text>
+                        <Text style={{ fontSize: 15.5, color: '#3F524A', marginTop: 3, lineHeight: 1.5 }}>PBKDF2-HMAC-SHA256 12 万次迭代 + 16 字节随机盐；HMAC 令牌 7 天过期；密钥只存服务器 .env。</Text>
+                    </Box>
+                </Box>
+
+            </Box>
+
+        </Box>
+
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>05 / 09</Text>
+        </Box>
+
+    </Box>
+</Slide>

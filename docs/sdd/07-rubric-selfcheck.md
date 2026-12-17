@@ -12,7 +12,7 @@
 | | 4 | 技术设计文档与规格一致 | `02-design.md` v1.6（§15 一致性矩阵）+ `05-accounts-sync-dashboard.md` | ✅ 架构/模块/ER/接口/同步时序一致 |
 | | 3 | 任务拆解与实施跟踪 | `03-tasks.md`（T-01~T-13、T5/T6/T7）↔ 提交哈希、APK 构建 | ✅ 任务—文件—提交可追溯 |
 | | +2 | 双创特色加分（竞品/画像/商业模式） | `04-product-analysis.md`（5 类竞品、3 类画像、4 种模式）+ PPT 08 页 | ✅ 建议答辩点出（模块上限 10 分，加分项按现场口径） |
-| 3 Git 版本管理 | 3 | 仓库规范（远程/README/.gitignore/无密钥） | 公开仓库 `wszgbd666-svg/weightmate-ai`；`.gitignore` 忽略 .env/*.db/venv；密钥扫描 0 命中 | ✅ |
+| 3 GitHub 版本管理 | 3 | 仓库规范（远程/README/.gitignore/无密钥） | 公开仓库 `wszgbd666-svg/weightmate-ai`；`.gitignore` 忽略 .env/*.db/venv；密钥扫描 0 命中 | ✅ |
 | | 4 | 提交质量（清晰/粒度合理/真实过程） | `git log` 40+ 条语义提交，按 phase/功能/文档拆分；禁止一次打包 | ✅ |
 | | 3 | 分支与协作流程 | PR #1–#3 已合并；本地 `feat/*`、`fix/*` 分支均已推 GitHub 可查；`--no-ff` 保留合并轨迹 | ✅（单人）；⚠️ **2 人组须补 PR 互审记录与分工页** |
 | 4 技术实现 | 5 | 大模型对接（流式） | DeepSeek 流式 SSE + WS；`test_agent_loop.py` 事件协议；线上 `online · deepseek-flash` | ✅ |
@@ -26,7 +26,7 @@
 | 5 落地与运行质量 | 3 | 现场演示效果 | 线上 `https://app.zhinengzhuli.xyz/agent/` + APK 1.5.1；`docs/demo-2min-script.md` | ⚠️ **需提前真机/浏览器彩排 + 录 2 分钟备用录屏** |
 | | 3 | 工程规范（结构/注释/部署文档） | `app/ models db security tools agent rag vision scheduler sync` 分层；`agent/README.md`、`docs/BUILD-APK.md`、`deploy/` | ✅ |
 | | 2 | 创新性 | 中医体质+营养融合、多端账号双向同步（client_id 幂等/墓碑/文档 LWW）、确认令牌 | ✅ |
-| 6 PPT 汇报 | 5 | 内容与逻辑（含 SDD/Git/语音视觉说明） | `docs/ppt/WeightMate-Agent-5min.pptx`（9 页，v1.6 重做，含 SDD/TDD/Git/演示/数据） | ✅ |
+| 6 PPT 汇报 | 5 | 内容与逻辑（含 SDD/GitHub/语音视觉说明） | `docs/ppt/WeightMate-Agent-5min.pptx`（9 页，v1.7 设计稿重做，含 SDD/TDD/GitHub/演示/数据） | ✅ |
 | | 3 | 时间控制 5 分钟 ±30 秒 | `docs/ppt/outline.md` 逐页时间表（0:00–5:00） | ✅ 需彩排计时 |
 | | 4 | 表达与 PPT 质量 | 统一绿白视觉、每页 6–8 要点、讲稿提纲 | ✅ 需本人演练 |
 | 7 答辩与表现 | 6 | 答辩问答（原理/代码/一致性） | `outline.md` 10 个高频问答 + `06-tdd.md` 红绿案例 | ✅ 建议按问答背熟数字：74/61/30/15/39 |
@@ -40,7 +40,7 @@
 | 是否为智能体项目（有 FC/MCP/工具调用） | ✅ 是 | 14 常驻工具 + 确认令牌 + 多轮循环 |
 | 语音输入/朗读是否实现 | ✅ 是 | 网页 Web Speech + speechSynthesis；App 原生模块 |
 | 图片/视频识别是否实现 | ✅ 是 | 食物照片（可编辑入库）+ 视频 4 帧结构化分析 |
-| Git 仓库真实可用、历史无造假 | ✅ 是 | 公开仓库 + 多次真实提交 + CI |
+| GitHub 仓库真实可用、历史无造假 | ✅ 是 | 公开仓库 + 多次真实提交 + CI |
 | SDD 文档完整且与实现一致 | ✅ 是 | 01–06 文档，v1.6 同步 + TDD |
 | 能否现场演示（或有录屏备份） | ⚠️ **待你确认** | 线上可运行；**录屏备份尚未录，务必录 2 分钟备用视频** |
 

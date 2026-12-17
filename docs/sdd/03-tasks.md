@@ -221,7 +221,7 @@ $ tsx --test src/lib/__tests__/agentSync.test.ts   # 11 passed（移动端工作
 | T7-05 | 档案与目标弹窗、CSV 下载、知识库检索区、最近会话切换/删除 | F-44/45/46/47 | ✅ | `agent/static/{index.html,style.css,app.js}` | `c17529f` |
 | T7-06 | 聊天 Markdown-lite 渲染、复制/再次朗读、追问建议芯片 | F-48 | ✅ | `agent/static/{style.css,app.js}` | `c17529f` |
 | T7-07 | 测试：`test_dashboard.py`（2 用例）并全量回归 | 全部 | ✅ | `agent/tests/test_dashboard.py` | `c17529f` |
-| T7-08 | 文档：README v1.6、SDD 05/06、PPT 更新 | 交付 | ✅ | `docs/sdd/05-*.md` `docs/sdd/06-tdd.md` `docs/ppt/*` | 见 Git 日志 |
+| T7-08 | 文档：README v1.6、SDD 05/06、PPT 更新 | 交付 | ✅ | `docs/sdd/05-*.md` `docs/sdd/06-tdd.md` `docs/ppt/*` | 见 GitHub 提交历史 |
 
 ### 9.4 验证记录（2026-12-17）
 
