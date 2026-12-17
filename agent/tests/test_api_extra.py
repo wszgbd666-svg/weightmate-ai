@@ -145,3 +145,32 @@ def test_websocket_rejects_bad_token_and_empty_message():
             assert ws.receive_json()["type"] == "error"
             ws.send_text("not json")
             assert ws.receive_json()["type"] == "error"
+
+
+def test_meal_source_field_and_structured_video_response(monkeypatch):
+    with TestClient(main_mod.app) as client:
+        headers = auth_headers(client)
+        ok = client.post("/api/logs/meals", headers=headers, json={"food_name": "照片识别", "kcal": 300, "source": "vision"})
+        assert ok.status_code == 201 and ok.json()["source"] == "vision"
+        assert client.post("/api/logs/meals", headers=headers, json={"food_name": "x", "kcal": 100, "source": "agent"}).status_code == 422
+        assert client.post("/api/logs/meals", headers=headers, json={"food_name": "x", "kcal": 100}).json()["source"] == "web"
+
+        monkeypatch.setattr(main_mod.settings, "vision_api_key", "test-key")
+        monkeypatch.setattr(main_mod.settings, "vision_model", "test-model")
+
+        async def fake_video(frames, question=""):
+            return {
+                "frames": [{"index": 1, "mime": "image/jpeg"}],
+                "summary": "画面里有人在练八段锦。",
+                "activity": {"is_exercise": True, "name": "八段锦", "confidence": 0.8},
+                "issues": ["手臂偏低"],
+                "suggestions": ["手臂抬平"],
+                "confidence": 0.8,
+            }
+
+        monkeypatch.setattr(main_mod, "analyze_video_frames", fake_video)
+        res = client.post("/api/vision/video", headers=headers, json={"frames": [{"mime": "image/jpeg", "data": "A" * 40}]})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["activity"]["name"] == "八段锦" and data["issues"] == ["手臂偏低"]
+        assert "AI" in data["disclaimer"]

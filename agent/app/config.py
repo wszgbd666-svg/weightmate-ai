@@ -57,5 +57,11 @@ class Settings:
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
     searxng_url: str = os.getenv("SEARXNG_URL", "").rstrip("/")
 
+    # --- 可选：把智能体写入的记录镜像到 App 的 Supabase 表（默认关闭）---
+    supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_service_role_key: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    # 智能体用户名 -> Supabase auth.users.id，JSON 或 demo=uuid,demo2=uuid2
+    supabase_user_map: str = os.getenv("SUPABASE_USER_MAP", "")
+
 
 settings = Settings()

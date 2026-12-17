@@ -61,10 +61,13 @@ FOOD_PROMPT = """你是营养师助手。识别图片中的食物并估算份量
 {"dish":"菜名","kcal":数值,"protein_g":数值,"carbs_g":数值,"fat_g":数值,"confidence":0到1,"advice":"不超过40字建议"}
 如果图中有多种食物，dish 用中文顿号连接，营养数值为合计。无法识别时 dish 填"未识别"，confidence 填 0。"""
 
-FRAME_PROMPT = """这是同一个视频按时间顺序抽取的关键帧（可能 1~4 张）。请用中文回答：
-1. 画面主体是什么/正在做什么动作或展示什么场景；
-2. 若为锻炼/健身或做操动作，评估动作要点与可能的改进建议；若为食物/物品，说明识别结果；
-3. 用 3~6 句话给出总结。总字数不超过 200 字。"""
+FRAME_PROMPT = """这是同一个视频按时间顺序抽取的关键帧（可能 1~6 张）。只输出一个 JSON 对象，不要 Markdown 代码围栏，字段固定为：
+{"summary":"3~6 句中文总结（不超过 200 字）","activity":{"is_exercise":true或false,"name":"动作或场景名称；无法确认时填\"无法确认\"","confidence":0到1},"issues":["观察到的动作不规范或风险点，没有则为空数组"],"suggestions":["1~3 条具体可执行的建议"]}
+要求：
+- 只写能从画面确认的内容；看不清动作时 is_exercise 填 false、name 填"无法确认"、confidence 不高于 0.3，并在 summary 里说明看不清，不要编造次数、时长或器材；
+- 是锻炼动作时，issues 针对动作要点（如膝盖是否超脚尖、腰背是否弓起），suggestions 给出改进建议；
+- 是食物或物品时，activity.is_exercise 填 false，name 写识别结果；
+- 不做医疗诊断，不建议任何极端或危险动作。"""
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
@@ -122,6 +125,22 @@ async def analyze_food_image(b64: str, mime: str) -> dict[str, Any]:
     }
 
 
+VIDEO_DISCLAIMER = "以上为 AI 对关键帧的估算与观察，不是专业动作评估或医疗建议；无法从画面确认的信息已标注不确定。"
+
+
+def _str_list(value: Any, limit: int = 5, max_len: int = 160) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip()[:max_len] for item in value[:limit] if str(item).strip()]
+
+
+def _clamp01(value: Any, default: float = 0.0) -> float:
+    try:
+        return max(0.0, min(1.0, float(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 async def analyze_video_frames(frames: list[dict[str, str]], question: str = "") -> dict[str, Any]:
     """frames: [{"mime": "image/jpeg", "data": "<base64>"}, ...]"""
     content: list[dict[str, Any]] = [{"type": "text", "text": FRAME_PROMPT}]
@@ -132,10 +151,37 @@ async def analyze_video_frames(frames: list[dict[str, str]], question: str = "")
         content.append(
             {"type": "image_url", "image_url": _image_url(frame["data"], frame.get("mime", "image/jpeg"))}
         )
-    summary = await _vision_chat(content, max_tokens=700)
+    raw = await _vision_chat(content, max_tokens=700)
+    frames_meta = [{"index": i + 1, "mime": f.get("mime", "image/jpeg")} for i, f in enumerate(frames)]
+    data = _extract_json(raw)
+    if not data:
+        # Keep the plain-text answer rather than dropping it, but never invent structure.
+        text = raw.strip() or "（视觉模型未返回可读结果）"
+        return {
+            "frames": frames_meta,
+            "summary": text[:1200],
+            "activity": {"is_exercise": False, "name": "无法确认", "confidence": 0.0},
+            "issues": [],
+            "suggestions": [],
+            "confidence": 0.0,
+            "disclaimer": VIDEO_DISCLAIMER,
+        }
+    activity_raw = data.get("activity") if isinstance(data.get("activity"), dict) else {}
+    activity = {
+        "is_exercise": bool(activity_raw.get("is_exercise", False)),
+        "name": str(activity_raw.get("name") or "无法确认")[:40],
+        "confidence": _clamp01(activity_raw.get("confidence"), 0.0),
+    }
+    if activity["confidence"] < 0.3:
+        activity["name"] = "无法确认"
     return {
-        "frames": [{"index": i + 1, "mime": f.get("mime", "image/jpeg")} for i, f in enumerate(frames)],
-        "summary": summary.strip(),
+        "frames": frames_meta,
+        "summary": str(data.get("summary") or raw).strip()[:1200],
+        "activity": activity,
+        "issues": _str_list(data.get("issues")),
+        "suggestions": _str_list(data.get("suggestions")),
+        "confidence": activity["confidence"],
+        "disclaimer": VIDEO_DISCLAIMER,
     }
 
 

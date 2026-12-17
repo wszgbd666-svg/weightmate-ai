@@ -59,6 +59,7 @@ from .models import (
 )
 from .rag import rag
 from .scheduler import generate_daily_summaries, nightly_loop, run_missed_summary_if_needed
+from .sync import sync_sink
 from .security import current_user, issue_token, verify_confirm_token, verify_token
 from .tools import (
     MET_BY_INTENSITY,
@@ -126,6 +127,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "服务内部错误，请稍后重试", "code": "internal_error"})
+
+
+async def _mirror_call(method, *args, **kwargs) -> None:
+    """Best-effort mirror into the App's Supabase tables; never fails the caller."""
+    try:
+        await method(*args, **kwargs)
+    except Exception:  # noqa: BLE001
+        logger.exception("supabase mirror failed")
 
 
 @app.get("/", include_in_schema=False)
@@ -197,6 +206,9 @@ async def put_profile(
     session.add(row)
     session.commit()
     session.refresh(row)
+    profile = _profile_out(session, user.id).model_dump()
+    await _mirror_call(sync_sink.push_profile, user.username, profile)
+    await _mirror_call(sync_sink.push_goal, user.username, profile)
     return _profile_out(session, user.id)
 
 
@@ -255,6 +267,8 @@ async def chat_confirm(
     if not payload.approve:
         return {"ok": True, "approved": False, "tool": name, "message": "已取消，未写入任何记录。"}
     result = await execute_tool(session, user.id, name, args)
+    if result.get("ok") and not result.get("deduplicated"):
+        await _mirror_call(sync_sink.push_tool_result, user.username, name, result)
     return {
         "ok": bool(result.get("ok")),
         "approved": True,
@@ -361,11 +375,25 @@ async def create_meal(
         meal_type=payload.meal_type,
         eaten_at=_to_utc(payload.eaten_at) or now(),
         confirmed=True,
-        source="web",
+        source=payload.source,
     )
     session.add(meal)
     session.commit()
     session.refresh(meal)
+    await _mirror_call(
+        sync_sink.push_meal,
+        user.username,
+        {
+            "food_name": meal.food_name,
+            "kcal": meal.kcal,
+            "protein_g": meal.protein_g,
+            "carbs_g": meal.carbs_g,
+            "fat_g": meal.fat_g,
+            "meal_type": meal.meal_type,
+            "eaten_at": meal.eaten_at,
+            "source": meal.source,
+        },
+    )
     return meal
 
 
@@ -430,6 +458,7 @@ async def create_weight(
     session.add(row)
     session.commit()
     session.refresh(row)
+    await _mirror_call(sync_sink.push_weight, user.username, row.weight_kg, row.created_at)
     return row
 
 
@@ -511,6 +540,18 @@ async def create_exercise(
     session.add(row)
     session.commit()
     session.refresh(row)
+    await _mirror_call(
+        sync_sink.push_exercise,
+        user.username,
+        {
+            "activity": row.activity,
+            "duration_min": row.duration_min,
+            "intensity": row.intensity,
+            "kcal_burned": row.kcal_burned,
+            "kcal_estimated": row.kcal_estimated,
+            "started_at": row.started_at,
+        },
+    )
     return row
 
 
