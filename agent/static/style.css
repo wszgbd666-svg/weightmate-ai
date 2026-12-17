@@ -144,6 +144,7 @@ body {
 }
 
 .chat-panel {
+  min-width: 0; max-width: 100%;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -514,7 +515,7 @@ input:disabled, button:disabled, select:disabled { opacity: 0.6; cursor: not-all
 /* ============================================================= responsive */
 
 @media (max-width: 1024px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .chat-panel { height: clamp(560px, calc(100vh - 230px), 760px); }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-inner { grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; }
@@ -529,7 +530,15 @@ input:disabled, button:disabled, select:disabled { opacity: 0.6; cursor: not-all
 }
 
 @media (max-width: 640px) {
-  .container { padding: 0 16px; }
+  html, body { overflow-x: hidden; }
+  .container { padding: 0 14px; }
+  .nav-inner { gap: 8px; }
+  .brand-word { font-size: 15px; }
+  .btn-nav { height: 34px; padding: 0 12px; font-size: 13px; }
+  .chat-head { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
+  .chat-controls { width: 100%; gap: 8px 10px; }
+  .assistant { min-width: 0; }
+  .messages { padding: 14px 12px; }
   .brand-page { display: none; }
   .brand-divider { display: none; }
   #conn-status { display: none; }
@@ -540,11 +549,13 @@ input:disabled, button:disabled, select:disabled { opacity: 0.6; cursor: not-all
   .assistant-sub { display: none; }
   .chat-controls { gap: 8px; }
   .msg { max-width: 94%; }
-  .input-row { flex-wrap: wrap; }
-  #input-text { order: 3; flex-basis: 100%; }
-  .send-btn { flex: 1; order: 4; }
-  .tool-btns { order: 2; flex: 1; }
+  .composer { padding: 10px 12px; }
+  .input-row { flex-wrap: wrap; gap: 8px; }
+  #input-text { order: 3; flex: 1 1 100%; width: 100%; }
+  .send-btn { flex: 1 1 100%; order: 4; }
+  .tool-btns { order: 2; flex: 1 1 100%; }
   .input-row .tool-btns .icon-btn { flex: 1; width: auto; }
+  .stat-num { font-size: 19px; }
   .features { padding: 44px 0 52px; }
   .section-head h2 { font-size: 22px; }
   .feature-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 24px; }
