@@ -99,7 +99,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="WeightMate AI Agent",
     description="Python + FastAPI 的健康管理智能体后端：大模型流式对话、Function Calling（含用户确认）、RAG、语音前端、图像/视频识别。",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
     root_path=settings.root_path,
 )

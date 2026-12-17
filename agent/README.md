@@ -131,7 +131,7 @@ nginx -t && systemctl reload nginx
 
 ```bash
 curl https://app.zhinengzhuli.xyz/agent/api/health
-# {"status":"ok","llm_configured":true,"vision_configured":true,"knowledge_chunks":39,"model":"deepseek-flash","version":"1.1.0"}
+# {"status":"ok","llm_configured":true,"vision_configured":true,"knowledge_chunks":39,"model":"deepseek-flash","version":"1.2.0"}
 ```
 
 ## 演示步骤（约 2 分钟）
