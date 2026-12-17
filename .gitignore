@@ -1,6 +1,14 @@
 node_modules/
-android/
 .expo/
 dist/
 *.log
 .DS_Store
+
+# env & local machine files — never commit
+.env
+.env.local
+.env.*.local
+!.env.example
+android/local.properties
+*.keystore
+*.jks
