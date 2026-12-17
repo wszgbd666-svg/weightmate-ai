@@ -518,7 +518,7 @@ input:disabled, button:disabled, select:disabled { opacity: 0.6; cursor: not-all
 /* ===================================================== full-screen app shell */
 
 @media (min-width: 1025px) {
-  .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+  .app-shell { height: 100vh; display: flex; flex-direction: column; }
   .app-shell > .site-nav, .app-shell > .hero { flex: none; }
   .app-shell > .workspace {
     flex: 1 1 auto; min-height: 520px;
