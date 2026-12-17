@@ -18,6 +18,13 @@ import {
   type ReminderSettings,
 } from '../../src/lib/notifications';
 import { exportCsv } from '../../src/lib/export';
+import {
+  getAgentConfig,
+  loadAgentAccount,
+  loginAgentAccount,
+  logoutAgentAccount,
+  type AgentAccount,
+} from '../../src/lib/agent';
 import { activityKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -39,6 +46,16 @@ export default function ProfileScreen() {
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
   const [reminderError, setReminderError] = useState<string | null>(null);
   const [diag, setDiag] = useState<ReminderDiagnostics | null>(null);
+  const [agentAccount, setAgentAccount] = useState<AgentAccount | null>(null);
+  const [agentUser, setAgentUser] = useState('');
+  const [agentPass, setAgentPass] = useState('');
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentErr, setAgentErr] = useState<string | null>(null);
+  const agentConfigured = getAgentConfig() !== null;
+
+  useEffect(() => {
+    void loadAgentAccount().then(setAgentAccount);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -78,6 +95,34 @@ export default function ProfileScreen() {
     await AsyncStorage.setItem(REMINDER_KEY, JSON.stringify(next));
     await applyReminders(next, reminderCopy);
     setDiag(await getReminderDiagnostics());
+  };
+
+  const handleAgentLogin = async () => {
+    setAgentErr(null);
+    setAgentBusy(true);
+    try {
+      const result = await loginAgentAccount(agentUser, agentPass);
+      if (!result.ok) {
+        setAgentErr(result.error ?? '登录失败，请检查用户名和密码');
+        return;
+      }
+      setAgentAccount({
+        username: result.username ?? agentUser.trim().toLowerCase(),
+        password: agentPass,
+        displayName: result.displayName,
+      });
+      setAgentPass('');
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  const handleAgentLogout = async () => {
+    await logoutAgentAccount();
+    setAgentAccount(null);
+    setAgentUser('');
+    setAgentPass('');
+    setAgentErr(null);
   };
 
   const age = ageFromBirthDate(app.profile?.birthDate ?? null);
@@ -303,6 +348,67 @@ export default function ProfileScreen() {
             ) : null}
           </View>
         ) : null}
+      </Card>
+
+      <SectionHeader title="账号与云同步" />
+      <Card>
+        <Text style={{ color: c.textSecondary, fontSize: 12, lineHeight: 17 }}>
+          登录与网页版相同的账号后，本机步数会同步到你的账号；网页端 app.zhinengzhuli.xyz/agent/ 看到的是同一份数据。
+        </Text>
+        {!agentConfigured ? (
+          <Text style={{ color: c.warning, fontSize: 12, marginTop: spacing.sm }}>
+            未配置智能体服务地址，暂不可同步。
+          </Text>
+        ) : agentAccount ? (
+          <Row style={{ marginTop: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.textTertiary, fontSize: 11 }}>已登录同步账号</Text>
+              <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
+                {agentAccount.displayName || agentAccount.username}
+              </Text>
+              <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+                @{agentAccount.username} · 步数自动同步
+              </Text>
+            </View>
+            <Button label="退出同步" variant="secondary" full={false} onPress={() => void handleAgentLogout()} />
+          </Row>
+        ) : (
+          <>
+            <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
+              <TextField
+                label="用户名"
+                value={agentUser}
+                onChangeText={setAgentUser}
+                placeholder="与网页端相同的用户名"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={20}
+              />
+              <TextField
+                label="密码"
+                value={agentPass}
+                onChangeText={setAgentPass}
+                placeholder="至少 6 位"
+                secureTextEntry
+                autoCapitalize="none"
+                maxLength={64}
+              />
+            </View>
+            {agentErr ? (
+              <Text style={{ color: c.danger, fontSize: 12, marginTop: spacing.xs }}>{agentErr}</Text>
+            ) : null}
+            <View style={{ marginTop: spacing.md }}>
+              <Button
+                label={agentBusy ? '登录中…' : '登录并开启同步'}
+                disabled={agentBusy}
+                onPress={() => void handleAgentLogin()}
+              />
+            </View>
+            <Text style={{ color: c.textTertiary, fontSize: 11, marginTop: spacing.xs, lineHeight: 15 }}>
+              还没有账号？先在网页版 https://app.zhinengzhuli.xyz/agent/ 注册，再回到这里登录。
+            </Text>
+          </>
+        )}
       </Card>
 
       <SectionHeader title={t('profile.privacy')} />

@@ -56,12 +56,13 @@ export async function fetchAgentToken(
   baseUrl: string,
   username: string,
   fetchImpl: typeof fetch = fetch,
+  password?: string,
 ): Promise<AgentToken | null> {
   try {
     const resp = await fetchImpl(`${baseUrl}/api/auth/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
+      body: JSON.stringify(password ? { username, password } : { username }),
     });
     if (!resp.ok) return null;
     const data = (await resp.json()) as { token?: unknown; expires_in?: unknown };

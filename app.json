@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeightMate AI",
     "slug": "weightmate-ai",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "scheme": "weightmate",
     "userInterfaceStyle": "automatic",
@@ -39,7 +39,7 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
-      "versionCode": 18
+      "versionCode": 19
     },
     "plugins": [
       "expo-router",
