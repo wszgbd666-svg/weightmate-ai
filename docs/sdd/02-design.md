@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.0（2026-12-16） |
+| 文档版本 | v1.1（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md` v1.0 |
 | 代码目录 | `agent/`（Python 3.10 + FastAPI） |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai |
@@ -281,3 +281,90 @@ flowchart TB
 | US-10 记录 CRUD | `main.py /api/logs/*` | `test_meals_crud_and_validation`、`test_weight_create` |
 | US-11 WebSocket | `main.py ws_chat` | 手动/脚本连接验证 |
 | US-12 Token | `security.py` | `test_token_and_me` |
+
+
+---
+
+## 12. v1.1 设计变更（2026-12-17）
+
+### 12.1 工具注册表与校验
+
+- `tools.py` 以 `_TOOLS: {name: (ArgsModel, handler)}` 注册 14 个工具；`WRITE_TOOLS` 标记 5 个写工具。
+- 每个工具有独立的 Pydantic 参数模型（`extra="ignore"`，范围约束 + 自定义校验器）；`validate_tool_args()` 失败抛 `ToolError(code, message, hint)`，`execute_tool()` 统一返回 `{ok:false, error_code, error, hint}`，未知异常只写日志并返回通用文案（不泄漏内部信息）。
+- 参数错误信息中文化：`_err_text()` 把 `greater_than_equal` 等映射为「不能小于 N」。
+- 幂等：`log_meal`（同用户 + 同食物 + 热量差 <1 + 同一本地日 + 10 分钟内）、`log_weight`（同用户 + 差 <0.05 + 本地日当天）、`add_exercise_record`（同活动 + 同时长 + 同日 + 10 分钟内）命中已有行时返回 `deduplicated:true`；`remember_preference` 按内容去重。
+
+### 12.2 确认令牌
+
+```
+token = "c." + b64url({"u": user_id, "n": tool, "a": args, "exp": now+300, "typ": "confirm"}) + "." + HMAC(app_secret, "confirm:" + data)[:32]
+```
+
+- 与 Bearer token 使用不同前缀与签名域，不能互换；`POST /api/chat/confirm` 校验签名、`typ`、过期时间与 `u == current_user.id`。
+- 确认后执行仍走 `execute_tool`，因此校验与幂等同样生效；重放同一令牌由幂等防重，无需服务端存储待办表（无状态）。
+
+### 12.3 事件协议（SSE 与 WebSocket 一致）
+
+```
+event: tool     {"type":"tool","name":"get_weight_history","arguments":{...},"ok":true,"result":{...}}
+event: confirm  {"type":"confirm","token":"c....","tool":"log_meal","arguments":{...},"preview":"记录午餐：鸡胸肉，约 330 kcal（…）"}
+event: citation {"type":"citation","source":"qigong › 八段锦的动作要点","snippet":"...","score":0.2475}
+event: delta    {"type":"delta","text":"..."}
+event: done     {"type":"done","reply":"...","tool_calls":[...],"citations":[...],"pending":[...]}
+event: error    {"type":"error","message":"对话中断，请稍后重试"}   # 仅 SSE 兜底
+```
+
+`_plan_tools` 改为 async generator，每轮工具执行完立即 yield 对应事件；写工具只 yield `confirm` 并向模型回灌 `{status:"pending_user_confirmation", preview}`，提示词要求模型此时不得声称已记录。
+
+### 12.4 数据模型变更
+
+| 表 | 变更 |
+| --- | --- |
+| `user_profiles`（新） | user_id(UK), sex, age, height_cm, activity_level, target_weight_kg, goal_type, weekly_rate_kg, timezone |
+| `exercise_logs`（新） | activity, duration_min, intensity, kcal_burned, kcal_estimated, note, started_at |
+| `step_logs`（新） | (user_id, day) 唯一；steps, source, updated_at |
+| `chat_sessions`（新） | (user_id, session_id) 唯一；summary, updated_at |
+| `user_memories`（新） | kind, content, source='user_confirmed', created_at, updated_at |
+| `meal_logs` | + eaten_at、confirmed |
+| `weight_logs` | + note |
+| `chat_logs` | + session_id（默认 'default'，索引） |
+| `daily_summaries` | + payload_json、missing；新增唯一索引 `uq_daily_summary_user_day` |
+
+迁移策略：`init_db()` → `create_all()`（建新表）→ `run_migrations()`（按 `inspect` 结果 `ALTER TABLE ADD COLUMN` + `CREATE INDEX IF NOT EXISTS`，幂等、可重复执行、不删数据）→ 种子。SQLite 连接建立时执行 `PRAGMA foreign_keys=ON`。
+
+### 12.5 上下文与记忆
+
+- `memory.build_messages()`：`system_prompt + context_block` → 服务端会话历史（最近 8 轮；无服务端历史时退回客户端传入的 `history`）→ 当前用户消息。
+- `context_block`：用户本地时间/时区、用户资料、最新体重、长期偏好（最多 12 条）；全部来自数据库。
+- `memory.save_turn()`：写入 `chat_logs`（带 `session_id`）并 upsert `chat_sessions.summary`。
+
+### 12.6 接口新增（在 §6 基础上）
+
+| 方法 | 路径 | 请求 | 响应 | 错误 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/chat/confirm` | `{token, approve}` | `{ok, approved, tool, result?, message}` | 400 无效/过期、403 非本人 |
+| GET | `/api/chat/history` | `?session_id=&limit=` | `{session_id, messages[]}` | 401 |
+| DELETE | `/api/chat/history` | `?session_id=` | `{ok, deleted}` | 401 |
+| GET/PUT | `/api/profile` | `ProfileUpdate`（至少一字段） | `ProfileOut` | 401/422 |
+| PATCH | `/api/logs/meals/{id}` | `MealUpdate` | `MealOut` | 401/404/422 |
+| PATCH/DELETE | `/api/logs/weights/{id}` | `WeightUpdate` | `WeightOut` / `{ok}` | 401/404/422 |
+| GET/POST/DELETE | `/api/logs/exercises` | `ExerciseCreate` | `ExerciseOut[]` / `ExerciseOut` / `{ok}` | 401/404/422 |
+| GET/PUT | `/api/steps` | `?day=` / `{day?, steps}` | `StepsOut` | 401/422 |
+| GET | `/api/reports/daily` | `?days=7` | `ReportOut[]` | 401 |
+| GET/PUT | `/api/reports/daily/{day}` | — | `ReportOut` | 401/422（未来日期） |
+| GET/POST/DELETE | `/api/memories` | `MemoryCreate` | `MemoryOut[]` / `MemoryOut` / `{ok}` | 401/404/422 |
+
+统一错误体：422 → `{detail, code:"validation_error", message}`；500 → `{detail, code:"internal_error"}`。
+
+### 12.7 RAG v1.1
+
+- 分词：ASCII 词 + 中文 2-gram + 非停用单字；停用虚词/疑问 bigram 表降低噪声；标题 token 计两次。
+- 查询扩展：`SYNONYMS` 表（寒湿/痰湿/气虚/阳虚/阴虚/高血压/失眠/膝盖/喝水/减肥/跑步/加班/久坐/睡不着/感冒…）。
+- 打分：TF-IDF 余弦，`min_score=0.08` 过滤；`top_score < 0.14` → `low_confidence=true`。
+- 返回字段：`source`、`category`、`snippet`、`score`；`rag.search_with_meta()` 额外返回 `top_score`、`low_confidence`。
+
+### 12.8 一致性与错误处理
+
+- `POST /api/summary/run`、`scheduler.generate_daily_summaries(user_id=None)` 按用户作用域执行；`run_missed_summary_if_needed()` 在启动时补跑当天缺失报告。
+- `run_agent_events` 捕获所有异常并转为可读 fallback + `done`；`/api/chat/stream` 的生成器再包一层 `try/except` 发送 `event: error`。
+- 视觉接口与工具层保持原有降级语义（503/502）。
