@@ -9,7 +9,7 @@ import {
   type RangeKey,
 } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { LegendDot, LineChart } from '../../src/components/charts';
@@ -32,6 +32,8 @@ import { AIError, generateDailyInsight } from '../../src/lib/ai';
 import { buildCoachContext } from '../../src/lib/coachContext';
 import { refreshNightlyReminder } from '../../src/lib/notifications';
 import { useStepCount } from '../../src/lib/steps';
+import { syncTodaySteps } from '../../src/lib/agent';
+import { shouldSyncSteps } from '../../src/lib/agentSync';
 import { safetyKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -173,6 +175,16 @@ export default function HomeScreen() {
   };
 
   const steps = useStepCount();
+  const stepSyncRef = useRef<{ steps: number; at: number } | null>(null);
+
+  // Optional: mirror today's step count to the AI agent (no-op unless EXPO_PUBLIC_AGENT_URL is set).
+  useEffect(() => {
+    if (!steps.ready || !steps.available || steps.steps <= 0) return;
+    const now = Date.now();
+    if (!shouldSyncSteps(stepSyncRef.current, steps.steps, now)) return;
+    stepSyncRef.current = { steps: steps.steps, at: now };
+    void syncTodaySteps(steps.steps);
+  }, [steps.ready, steps.available, steps.steps]);
 
   const nutritionRows = [
     { key: 'protein' as const, label: t('home.protein'), value: d.nutrition.proteinG, target: d.macros?.proteinG ?? null, color: c.series1 },
