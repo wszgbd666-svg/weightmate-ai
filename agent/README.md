@@ -6,7 +6,7 @@
 - 接口文档（自动生成）：`/agent/docs`（FastAPI Swagger UI），`/agent/openapi.json`
 - SDD 文档：`../docs/sdd/01-spec.md`、`02-design.md`、`03-tasks.md`、`04-product-analysis.md`
 
-## 功能一览（v1.5）
+## 功能一览（v1.6）
 
 | 能力 | 实现 |
 | --- | --- |
@@ -25,8 +25,12 @@
 | App 同步 | 可选：配置 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` 后，智能体确认写入的饮食/体重/运动/资料/目标会以 `service_role` 镜像到 App 的 Supabase 表（`food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`），失败只记日志不影响主流程；未配置时完全关闭 |
 | 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries` `sync_docs`；`meal_logs`/`weight_logs`/`exercise_logs` 含 `client_id`、`updated_at`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
 | 鉴权与账号（v1.5） | `POST /api/auth/register`（用户名 3–20 位字母数字下划线、密码≥6）与 `POST /api/auth/login` 签发 HMAC-SHA256 Bearer token，密码以 PBKDF2-SHA256 加盐存储（`users.password_hash`）；`POST /api/auth/token` 兼容旧流程：注册用户须带密码，`demo` 为免密访客账号，`USER_PASSWORDS` 仍可配静态账号，`ALLOW_FREE_SIGNUP=1` 仅本地/测试用。除 `/api/health`、`/api/auth/*`、`/`、`/static/*` 外均需 Bearer |
+| 数据看板（v1.6） | `GET /api/dashboard`：按档案（性别/年龄/身高/活动量/目标类型）用 Mifflin-St Jeor 计算 BMR、TDEE、每日建议摄入（减脂 -400、增重 +300、下限 1500/1200）与蛋白目标（1.6 g/kg）；今日已摄入/剩余热量、蛋白与步数进度、体重目标完成度（需 goal 文档的起始体重）；近 7 天热量/蛋白/步数序列与近 30 天体重序列（全部来自真实记录，无数据时返回空数组） |
+| 档案与目标（v1.6） | `PUT /api/profile` 保存后除镜像 Supabase 外，还会写入 `sync_docs` 的 `profile`/`goal` 文档，手机 App 下次同步即可拉取网页改过的身高/活动量/目标体重 |
+| 会话列表（v1.6） | `GET /api/chat/sessions` 按 `session_id` 聚合最近 20 个会话（条数、最近消息摘要、时间），网页侧栏可切换/删除历史会话 |
+| 数据导出（v1.6） | `GET /api/export.csv` 输出带 BOM 的 UTF-8 CSV（饮食/体重/运动/每日步数四段），网页「导出 CSV」按钮下载 |
 | 异常处理 | 统一 422/500 JSON；SSE 生成器异常发 `event: error`；工具异常不泄漏内部信息；WebSocket 单轮失败不断开 |
-| 前端 | `static/` 单页：邮箱注册/登录/访客弹窗、聊天（SSE/WS）、确认卡片、工具 ✗/✓ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总（含今日运动、今日步数）与可编辑记录（添加/删除饮食、记录体重、记录体重按钮）、历史报告面板、服务端会话恢复与「新会话」；`app-shell` 全屏布局 |
+| 前端 | `static/` 单页：邮箱注册/登录/访客弹窗、聊天（SSE/WS，Markdown 加粗/列表/代码渲染、复制、再次朗读、追问建议芯片）、确认卡片、工具 ✗/✓ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、侧栏最近会话/今日汇总（含今日运动、今日步数）/可编辑记录（添加/删除饮食、记录体重）/历史报告；下方健康数据看板（目标进度条、体重 SVG 曲线、7 日热量柱图）、档案与目标弹窗、养生知识库检索（TF-IDF 命中卡片）、CSV 导出；`app-shell` 全屏布局 |
 
 ## 目录结构
 

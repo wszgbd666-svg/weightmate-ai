@@ -5,7 +5,9 @@ Run locally:  uvicorn app.main:app --reload --port 8003
 from __future__ import annotations
 
 import asyncio
+import csv
 import hmac
+import io
 import json
 import logging
 import uuid
@@ -27,6 +29,7 @@ from .db import engine, get_or_create_user, get_session, init_db
 from .llm import is_configured as llm_configured
 from .memory import clear_session, load_history, resolve_session_id
 from .models import (
+    ChatLog,
     ChatRequest,
     ConfirmRequest,
     DailySummary,
@@ -276,6 +279,54 @@ def _profile_out(session: Session, user_id: int) -> ProfileOut:
     return ProfileOut(**{key: getattr(row, key) for key in ProfileOutKeys})
 
 
+def _read_sync_doc(session: Session, user_id: int, key: str) -> dict:
+    doc = session.exec(select(SyncDoc).where(SyncDoc.user_id == user_id, SyncDoc.key == key)).first()
+    if doc is None:
+        return {}
+    try:
+        data = json.loads(doc.payload_json)
+        return data if isinstance(data, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _write_sync_doc(session: Session, user_id: int, key: str, doc: dict, stamp: datetime) -> None:
+    payload_json = json.dumps(doc, ensure_ascii=False)
+    existing = session.exec(select(SyncDoc).where(SyncDoc.user_id == user_id, SyncDoc.key == key)).first()
+    if existing is None:
+        session.add(SyncDoc(user_id=user_id, key=key, payload_json=payload_json, updated_at=stamp))
+    else:
+        existing.payload_json = payload_json
+        existing.updated_at = stamp
+        session.add(existing)
+
+
+def _publish_profile_to_sync_docs(session: Session, user: User, row: UserProfile, stamp: datetime) -> None:
+    """Web edits of profile/goal also become app sync docs so the phone pulls them."""
+    iso_now = _iso(stamp) or stamp.isoformat()
+    prof_doc = _read_sync_doc(session, user.id, "profile")
+    if row.sex in ("male", "female"):
+        prof_doc["sex"] = row.sex
+    if row.height_cm:
+        prof_doc["heightCm"] = float(row.height_cm)
+    if row.activity_level:
+        prof_doc["activityLevel"] = row.activity_level
+    if row.timezone:
+        prof_doc["timezone"] = row.timezone
+    prof_doc["updatedAt"] = iso_now
+    _write_sync_doc(session, user.id, "profile", prof_doc, stamp)
+
+    goal_doc = _read_sync_doc(session, user.id, "goal")
+    if row.goal_type in ("lose", "gain", "maintain"):
+        goal_doc["type"] = row.goal_type
+    if row.target_weight_kg:
+        goal_doc["targetWeightKg"] = float(row.target_weight_kg)
+    if row.weekly_rate_kg is not None:
+        goal_doc["weeklyRateKg"] = float(row.weekly_rate_kg)
+    goal_doc["updatedAt"] = iso_now
+    _write_sync_doc(session, user.id, "goal", goal_doc, stamp)
+
+
 @app.get("/api/profile", response_model=ProfileOut)
 async def get_profile(user: User = Depends(current_user), session: Session = Depends(get_session)) -> ProfileOut:
     return _profile_out(session, user.id)
@@ -295,8 +346,10 @@ async def put_profile(
         row = UserProfile(user_id=user.id)
     for key, value in changes.items():
         setattr(row, key, value)
-    row.updated_at = now()
+    stamp = now()
+    row.updated_at = stamp
     session.add(row)
+    _publish_profile_to_sync_docs(session, user, row, stamp)
     session.commit()
     session.refresh(row)
     profile = _profile_out(session, user.id).model_dump()
@@ -910,6 +963,200 @@ async def vision_video(payload: VisionVideoRequest, user: User = Depends(current
     except VisionError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+
+
+
+# ---------------------------------------------------------------------------
+# Web workspace extras: dashboard, chat sessions, CSV export
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/dashboard")
+async def dashboard(user: User = Depends(current_user), session: Session = Depends(get_session)) -> dict:
+    """Targets, goal progress and chart series computed from real records."""
+    tz_name = user_tz_name(session, user.id)
+    tz = local_tzinfo(tz_name)
+    today = today_local(tz_name)
+    stats = today_summary(session, user.id, tz_name=tz_name)
+    prof = get_profile_row(session, user.id)
+    latest_w = stats.get("latest_weight_kg")
+
+    step_row = session.exec(select(StepLog).where(StepLog.user_id == user.id, StepLog.day == stats["day"])).first()
+    steps_today = int(step_row.steps) if step_row else 0
+
+    profile_complete = bool(prof and prof.sex in ("male", "female") and prof.age and prof.height_cm)
+    targets: dict | None = None
+    if profile_complete and prof is not None:
+        ref_w = float(latest_w or prof.target_weight_kg or 60.0)
+        factor = {
+            "sedentary": 1.2,
+            "light": 1.375,
+            "moderate": 1.55,
+            "active": 1.725,
+            "very_active": 1.9,
+        }.get(prof.activity_level or "light", 1.375)
+        bmr = 10 * ref_w + 6.25 * float(prof.height_cm) - 5 * float(prof.age) + (5 if prof.sex == "male" else -161)
+        tdee = bmr * factor
+        floor = 1500 if prof.sex == "male" else 1200
+        goal = prof.goal_type or "maintain"
+        intake = tdee - 400 if goal == "lose" else tdee + 300 if goal == "gain" else tdee
+        targets = {
+            "bmr_kcal": int(round(bmr)),
+            "tdee_kcal": int(round(tdee)),
+            "intake_kcal": max(int(round(intake)), floor),
+            "protein_g": int(round(1.6 * ref_w)),
+            "floor_kcal": floor,
+            "goal_type": goal,
+        }
+
+    goal_doc = _read_sync_doc(session, user.id, "goal")
+    weight_goal: dict | None = None
+    if prof is not None and prof.target_weight_kg:
+        start_w = goal_doc.get("startWeightKg")
+        target = float(prof.target_weight_kg)
+        pct: int | None = None
+        if latest_w and isinstance(start_w, (int, float)) and float(start_w) != target:
+            if prof.goal_type == "gain":
+                denom, num = target - float(start_w), float(latest_w) - float(start_w)
+            else:
+                denom, num = float(start_w) - target, float(start_w) - float(latest_w)
+            if denom:
+                pct = max(0, min(100, int(round(num / denom * 100))))
+        weight_goal = {
+            "goal_type": prof.goal_type or "",
+            "target_weight_kg": target,
+            "start_weight_kg": float(start_w) if isinstance(start_w, (int, float)) else None,
+            "latest_weight_kg": latest_w,
+            "weekly_rate_kg": prof.weekly_rate_kg,
+            "progress_pct": pct,
+        }
+
+    # last 7 local days: kcal, protein, meals, steps
+    start_day = today - timedelta(days=6)
+    b_start, _ = day_bounds(start_day, tz_name)
+    _, b_end = day_bounds(today, tz_name)
+    buckets: dict[str, dict] = {
+        (start_day + timedelta(days=i)).isoformat(): {"kcal": 0.0, "protein_g": 0.0, "meals": 0}
+        for i in range(7)
+    }
+    for m in session.exec(
+        select(MealLog).where(MealLog.user_id == user.id, MealLog.eaten_at >= b_start, MealLog.eaten_at < b_end)
+    ).all():
+        eaten = _to_utc(m.eaten_at) or _to_utc(m.created_at)
+        if eaten is None:
+            continue
+        key = eaten.astimezone(tz).date().isoformat()
+        if key in buckets:
+            buckets[key]["kcal"] += float(m.kcal or 0)
+            buckets[key]["protein_g"] += float(m.protein_g or 0)
+            buckets[key]["meals"] += 1
+    steps_rows = session.exec(
+        select(StepLog).where(
+            StepLog.user_id == user.id,
+            StepLog.day >= start_day.isoformat(),
+            StepLog.day <= today.isoformat(),
+        )
+    ).all()
+    steps_map = {s.day: int(s.steps) for s in steps_rows}
+    day_series = [
+        {
+            "day": d,
+            "label": d[5:],
+            "kcal": round(v["kcal"], 1),
+            "protein_g": round(v["protein_g"], 1),
+            "meals": v["meals"],
+            "steps": steps_map.get(d),
+        }
+        for d, v in sorted(buckets.items())
+    ]
+
+    # weight trend (last 30 days, chronological)
+    w_start = today - timedelta(days=29)
+    wb, _ = day_bounds(w_start, tz_name)
+    weight_rows = session.exec(
+        select(WeightLog)
+        .where(WeightLog.user_id == user.id, WeightLog.created_at >= wb, WeightLog.created_at < b_end)
+        .order_by(WeightLog.created_at.asc())
+    ).all()
+    weight_series = []
+    for w in weight_rows:
+        ts = _to_utc(w.created_at)
+        if ts is None:
+            continue
+        weight_series.append({"day": ts.astimezone(tz).date().isoformat(), "kg": round(float(w.weight_kg), 1)})
+
+    return {
+        "day": stats["day"],
+        "today": {**stats, "steps": steps_today},
+        "steps_today": steps_today,
+        "profile_complete": profile_complete,
+        "targets": targets,
+        "weight_goal": weight_goal,
+        "series": {"days": day_series, "weight": weight_series},
+    }
+
+
+@app.get("/api/chat/sessions")
+async def chat_sessions(user: User = Depends(current_user), session: Session = Depends(get_session)) -> dict:
+    grouped = session.exec(
+        select(ChatLog.session_id, func.max(ChatLog.created_at), func.count(ChatLog.id))
+        .where(ChatLog.user_id == user.id)
+        .group_by(ChatLog.session_id)
+    ).all()
+    out = []
+    for sid, last_at, cnt in grouped:
+        last = session.exec(
+            select(ChatLog)
+            .where(ChatLog.user_id == user.id, ChatLog.session_id == sid)
+            .order_by(ChatLog.created_at.desc(), ChatLog.id.desc())
+            .limit(1)
+        ).first()
+        preview = (last.content or "").replace("\n", " ").strip()[:56] if last else ""
+        out.append(
+            {
+                "session_id": sid,
+                "count": int(cnt),
+                "preview": preview,
+                "role": last.role if last else "",
+                "updated_at": _iso(last_at),
+            }
+        )
+    out.sort(key=lambda x: x["updated_at"] or "", reverse=True)
+    return {"sessions": out[:20]}
+
+
+@app.get("/api/export.csv")
+async def export_csv(user: User = Depends(current_user), session: Session = Depends(get_session)) -> StreamingResponse:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["WeightMate AI 数据导出", f"账号: {user.username}", f"导出时间: {_iso(now())}"])
+    writer.writerow([])
+    writer.writerow(["饮食记录"])
+    writer.writerow(["时间(UTC)", "食物", "热量kcal", "蛋白g", "碳水g", "脂肪g", "餐次", "来源"])
+    for m in session.exec(select(MealLog).where(MealLog.user_id == user.id).order_by(MealLog.created_at.desc())).all():
+        writer.writerow([_iso(m.eaten_at or m.created_at), m.food_name, m.kcal, m.protein_g, m.carbs_g, m.fat_g, m.meal_type, m.source])
+    writer.writerow([])
+    writer.writerow(["体重记录"])
+    writer.writerow(["时间(UTC)", "体重kg", "备注", "来源"])
+    for w in session.exec(select(WeightLog).where(WeightLog.user_id == user.id).order_by(WeightLog.created_at.desc())).all():
+        writer.writerow([_iso(w.created_at), w.weight_kg, w.note, w.source])
+    writer.writerow([])
+    writer.writerow(["运动记录"])
+    writer.writerow(["开始时间(UTC)", "运动", "时长min", "强度", "消耗kcal", "备注", "来源"])
+    for e in session.exec(select(ExerciseLog).where(ExerciseLog.user_id == user.id).order_by(ExerciseLog.created_at.desc())).all():
+        writer.writerow([_iso(e.started_at or e.created_at), e.activity, e.duration_min, e.intensity, e.kcal_burned, e.note, e.source])
+    writer.writerow([])
+    writer.writerow(["每日步数"])
+    writer.writerow(["日期", "步数", "来源"])
+    for s in session.exec(select(StepLog).where(StepLog.user_id == user.id).order_by(StepLog.day.desc())).all():
+        writer.writerow([s.day, s.steps, s.source])
+    data = "\ufeff" + buf.getvalue()
+    filename = f"weightmate-{today_local(user_tz_name(session, user.id)).isoformat()}.csv"
+    return StreamingResponse(
+        iter([data.encode("utf-8")]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 # ---------------------------------------------------------------------------
 # 手机 ↔ 电脑双向同步（POST /api/sync）
