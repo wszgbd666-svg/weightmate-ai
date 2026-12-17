@@ -23,6 +23,8 @@ class User(SQLModel, table=True):
     id: int | None = SQLField(default=None, primary_key=True)
     username: str = SQLField(index=True, unique=True)
     display_name: str = SQLField(default="")
+    # PBKDF2-SHA256 hash ("pbkdf2_sha256$iter$salt$digest"); empty for legacy/demo accounts.
+    password_hash: str = SQLField(default="", max_length=255)
     created_at: datetime = SQLField(default_factory=now)
 
 
@@ -159,10 +161,23 @@ class TokenRequest(BaseModel):
     password: str | None = Field(default=None, max_length=128)
 
 
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=20, pattern=r"^[A-Za-z0-9_]+$")
+    password: str = Field(min_length=6, max_length=128)
+    display_name: str = Field(default="", max_length=40)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.\-]+$")
+    password: str = Field(min_length=1, max_length=128)
+
+
 class TokenResponse(BaseModel):
     token: str
     token_type: str = "bearer"
     expires_in: int
+    username: str = ""
+    display_name: str = ""
 
 
 class ChatMessage(BaseModel):

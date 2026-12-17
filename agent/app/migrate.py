@@ -16,6 +16,9 @@ logger = logging.getLogger("weightmate.migrate")
 
 # table -> {column: DDL fragment} for columns introduced after the first release
 _COLUMNS: dict[str, dict[str, str]] = {
+    "users": {
+        "password_hash": "VARCHAR NOT NULL DEFAULT ''",
+    },
     "meal_logs": {
         "eaten_at": "DATETIME",
         "confirmed": "BOOLEAN NOT NULL DEFAULT 0",

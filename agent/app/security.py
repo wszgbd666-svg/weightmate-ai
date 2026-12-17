@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
 from typing import Any
 
@@ -117,3 +118,29 @@ def current_user(
     if not username:
         raise HTTPException(status_code=401, detail="token 无效或已过期")
     return get_or_create_user(session, username)
+
+# ---------------------------------------------------------------------------
+# 账号密码（注册 / 登录）
+# ---------------------------------------------------------------------------
+
+_PBKDF2_ITERATIONS = 120_000
+_PBKDF2_SCHEME = "pbkdf2_sha256"
+
+
+def hash_password(password: str, *, iterations: int = _PBKDF2_ITERATIONS) -> str:
+    """Salted PBKDF2-SHA256; stdlib only, safe to keep in SQLite."""
+    salt = os.urandom(16).hex()
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations).hex()
+    return f"{_PBKDF2_SCHEME}${iterations}${salt}${digest}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if not stored or not stored.startswith(f"{_PBKDF2_SCHEME}$"):
+        return False
+    try:
+        _, iters_raw, salt, expected = stored.split("$", 3)
+        iterations = int(iters_raw)
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations).hex()
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(digest, expected)

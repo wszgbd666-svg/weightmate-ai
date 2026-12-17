@@ -36,10 +36,12 @@ from .models import (
     MealLog,
     MealOut,
     MealUpdate,
+    LoginRequest,
     MemoryCreate,
     MemoryOut,
     ProfileOut,
     ProfileUpdate,
+    RegisterRequest,
     ReportOut,
     StepsOut,
     StepsUpsert,
@@ -61,7 +63,15 @@ from .models import (
 from .rag import rag
 from .scheduler import generate_daily_summaries, nightly_loop, run_missed_summary_if_needed
 from .sync import sync_sink
-from .security import current_user, issue_token, parse_user_passwords, verify_confirm_token, verify_token
+from .security import (
+    current_user,
+    hash_password,
+    issue_token,
+    parse_user_passwords,
+    verify_confirm_token,
+    verify_password,
+    verify_token,
+)
 from .tools import (
     MET_BY_INTENSITY,
     ProfileOutKeys,
@@ -175,34 +185,80 @@ async def health() -> dict:
     }
 
 
+def _token_response(user: User) -> TokenResponse:
+    return TokenResponse(
+        token=issue_token(user.username),
+        expires_in=settings.token_ttl_seconds,
+        username=user.username,
+        display_name=user.display_name or user.username,
+    )
+
+
+@app.post("/api/auth/register", response_model=TokenResponse, status_code=201)
+async def auth_register(payload: RegisterRequest, session: Session = Depends(get_session)) -> TokenResponse:
+    """Self-service account creation; the username is stored lower-case."""
+    username = payload.username.strip().lower()
+    existing = session.exec(select(User).where(User.username == username)).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="用户名已被注册，请换一个或直接登录")
+    user = User(
+        username=username,
+        display_name=(payload.display_name or "").strip() or username,
+        password_hash=hash_password(payload.password),
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return _token_response(user)
+
+
+@app.post("/api/auth/login", response_model=TokenResponse)
+async def auth_login(payload: LoginRequest, session: Session = Depends(get_session)) -> TokenResponse:
+    username = payload.username.strip().lower()
+    user = session.exec(select(User).where(User.username == username)).first()
+    if user is None or not user.password_hash or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="用户名或密码不正确")
+    return _token_response(user)
+
+
 @app.post("/api/auth/token", response_model=TokenResponse)
 async def auth_token(payload: TokenRequest, session: Session = Depends(get_session)) -> TokenResponse:
-    """Issue a bearer token.
+    """Issue a bearer token (legacy / device flow).
 
-    - `demo` is the shared demo account and stays password-less for the live demo;
-    - any other username needs a matching password from `USER_PASSWORDS`
-      (HTTP 401 on mismatch / missing password);
-    - unknown usernames are refused with 403 unless `ALLOW_FREE_SIGNUP=1`
+    - a registered account with a password must supply that password;
+    - `demo` is the shared guest account and stays password-less;
+    - USER_PASSWORDS allows extra static accounts without registration;
+    - unknown usernames are refused with 403 unless ALLOW_FREE_SIGNUP=1
       (local development and the offline test-suite only).
     """
     username = payload.username.strip().lower()
     passwords = parse_user_passwords(settings.user_passwords)
+    existing = session.exec(select(User).where(User.username == username)).first()
     if username != "demo":
-        if username in passwords:
+        if existing is not None and existing.password_hash:
+            if not payload.password or not verify_password(str(payload.password), existing.password_hash):
+                raise HTTPException(status_code=401, detail="用户名或口令不正确")
+        elif username in passwords:
             if not payload.password or not hmac.compare_digest(str(payload.password), passwords[username]):
                 raise HTTPException(status_code=401, detail="用户名或口令不正确")
         elif not settings.allow_free_signup:
             raise HTTPException(
                 status_code=403,
-                detail="该用户名不可自助登录：请使用演示账号 demo，或由管理员在 USER_PASSWORDS 中配置口令",
+                detail="该用户名不可自助登录：请使用演示账号 demo，或先注册账号",
             )
-    get_or_create_user(session, username)
-    return TokenResponse(token=issue_token(username), expires_in=settings.token_ttl_seconds)
+    user = get_or_create_user(session, username, display_name="演示用户" if username == "demo" else username)
+    return _token_response(user)
 
 
 @app.get("/api/me")
 async def me(user: User = Depends(current_user)) -> dict:
-    return {"id": user.id, "username": user.username, "display_name": user.display_name}
+    return {
+        "id": user.id,
+        "username": user.username,
+        "display_name": user.display_name or user.username,
+        "is_demo": user.username == "demo",
+        "has_password": bool(user.password_hash),
+    }
 
 
 # ---------------------------------------------------------------------------
