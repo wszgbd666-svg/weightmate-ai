@@ -122,3 +122,24 @@ select {
 .confirm-actions { display: flex; gap: 8px; margin-top: 8px; }
 .confirm-cancel { background: #fff; color: #52606d; border: 1px solid #cbd2d9; }
 .confirm-error { margin-top: 6px; font-size: 12px; color: #b42318; }
+
+/* v1.2: editable media cards, voice states, report panel */
+input:disabled, button:disabled, select:disabled { opacity: .6; cursor: not-allowed; }
+.icon-btn.recording { background: #fdecec; color: #b42318; animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(180, 35, 24, .35); } 50% { box-shadow: 0 0 0 6px rgba(180, 35, 24, 0); } }
+#tts-stop { font-size: 13px; padding: 5px 9px; }
+.estimate-note { font-size: 12px; color: #7b8794; line-height: 1.5; margin: 4px 0; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin: 8px 0; }
+.form-grid .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #52606d; }
+.form-grid input, .form-grid select { padding: 5px 7px; border: 1px solid #cbd2d9; border-radius: 7px; font-size: 13px; background: #fff; color: #1f2933; width: 100%; box-sizing: border-box; }
+.video-exercise-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.activity-badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #e6f4ff; color: #0b5cad; margin-bottom: 6px; }
+.activity-badge.activity-unknown { background: #fff4e5; color: #8a5300; }
+.list-title { font-size: 12px; font-weight: 700; color: #1f6f4a; margin-top: 6px; }
+.analysis-list { margin: 4px 0 0 18px; padding: 0; font-size: 13px; line-height: 1.55; color: #1f2933; }
+.report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.report-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 8px; background: #f8fafc; border: 1px solid #e4e9ef; cursor: pointer; font-size: 12px; }
+.report-item:hover { background: #eef6f1; }
+.report-day { font-weight: 600; color: #1f2933; }
+.report-kcal { color: #52606d; }
+.report-detail { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6fbf8; border: 1px solid #cde8d8; font-family: inherit; font-size: 12px; line-height: 1.6; color: #1f2933; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; }
