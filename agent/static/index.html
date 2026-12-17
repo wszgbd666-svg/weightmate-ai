@@ -6,7 +6,7 @@
   <title>健康管理智能体 · WeightMate AI</title>
   <meta name="description" content="WeightMate AI 健康管理智能体：会调用工具记录饮食、体重与运动，检索营养与中医养生知识，支持语音对话、食物照片识别和运动视频分析。" />
   <meta name="theme-color" content="#16a34a" />
-  <link rel="stylesheet" href="static/style.css?v=20261217b" />
+  <link rel="stylesheet" href="static/style.css?v=20261217c" />
 </head>
 <body>
   <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
@@ -75,8 +75,16 @@
     <symbol id="i-arrow" viewBox="0 0 24 24">
       <path d="M7 17 17 7M9 7h8v8" />
     </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20c1.4-3.7 4-5.5 7.5-5.5s6.1 1.8 7.5 5.5" />
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </symbol>
   </svg>
 
+  <div class="app-shell">
   <!-- ============================================================ site nav -->
   <header class="site-nav">
     <div class="container nav-inner">
@@ -96,6 +104,15 @@
 
       <div class="nav-actions">
         <span id="conn-status" class="pill pill-warn">连接中…</span>
+        <button id="btn-login" class="btn-account" type="button" title="登录或注册后，手机与电脑共用同一账号">
+          <svg class="ico-xs"><use href="#i-user" /></svg>
+          <span>登录 / 注册</span>
+        </button>
+        <div id="user-menu" class="user-menu" hidden>
+          <span class="user-avatar" id="user-avatar" aria-hidden="true">U</span>
+          <span class="user-name" id="user-name"></span>
+          <button id="btn-logout" class="link-btn-plain" type="button">退出</button>
+        </div>
         <a class="btn-nav" href="/downloads/weightmate.apk">
           <svg class="ico-xs"><use href="#i-download" /></svg>
           <span>下载 App</span>
@@ -215,8 +232,17 @@
             <svg class="ico-sm"><use href="#i-activity" /></svg>
             <h2>今日汇总</h2>
           </div>
-          <button id="btn-refresh-summary" class="link-btn">刷新</button>
+          <span class="head-actions">
+            <button id="btn-weight-toggle" class="link-btn" type="button">记录体重</button>
+            <button id="btn-refresh-summary" class="link-btn" type="button">刷新</button>
+          </span>
         </div>
+        <form id="weight-form" class="quick-form" hidden>
+          <input id="weight-input" type="number" step="0.1" min="20" max="400" placeholder="体重 kg，如 72.5" inputmode="decimal" />
+          <button type="submit" class="small-btn">保存</button>
+          <button type="button" class="small-btn confirm-cancel" id="weight-cancel">取消</button>
+        </form>
+        <p class="form-error" id="weight-error" hidden></p>
         <div class="stats">
           <div class="stat"><span class="stat-num" id="sum-kcal">–</span><span class="stat-label">摄入 千卡</span></div>
           <div class="stat"><span class="stat-num" id="sum-protein">–</span><span class="stat-label">蛋白 g</span></div>
@@ -233,7 +259,27 @@
             <svg class="ico-sm"><use href="#i-check" /></svg>
             <h2>今日记录</h2>
           </div>
+          <button id="btn-add-meal" class="link-btn" type="button">+ 添加</button>
         </div>
+        <form id="meal-form" class="quick-form meal-form" hidden>
+          <input id="meal-name" type="text" placeholder="食物名称，如 鸡胸肉沙拉" maxlength="120" />
+          <div class="quick-row">
+            <input id="meal-kcal" type="number" min="0" max="5000" step="1" placeholder="热量 kcal" inputmode="decimal" />
+            <input id="meal-protein" type="number" min="0" max="500" step="0.1" placeholder="蛋白 g（可选）" inputmode="decimal" />
+            <select id="meal-type" aria-label="餐次">
+              <option value="breakfast">早餐</option>
+              <option value="lunch">午餐</option>
+              <option value="dinner">晚餐</option>
+              <option value="snack" selected>加餐</option>
+              <option value="meal">其他</option>
+            </select>
+          </div>
+          <div class="quick-actions">
+            <button type="submit" class="small-btn">保存记录</button>
+            <button type="button" class="small-btn confirm-cancel" id="meal-cancel">取消</button>
+          </div>
+        </form>
+        <p class="form-error" id="meal-error" hidden></p>
         <ul id="meal-list" class="meal-list">
           <li class="empty">加载中…</li>
         </ul>
@@ -257,6 +303,7 @@
       </div>
     </aside>
   </main>
+  </div>
 
   <!-- ========================================================== features -->
   <section class="features" id="features">
@@ -333,6 +380,47 @@
     </div>
   </footer>
 
-  <script src="static/app.js?v=20261217b"></script>
+  <!-- ========================================================== auth modal -->
+  <div id="auth-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <button class="modal-close" id="auth-close" type="button" aria-label="关闭">
+        <svg class="ico"><use href="#i-x" /></svg>
+      </button>
+      <div class="modal-brand">
+        <span class="logo"><svg class="ico"><use href="#i-leaf" /></svg></span>
+        <span class="brand-word">WeightMate <em>AI</em></span>
+      </div>
+      <h2 id="auth-title">登录你的健康账号</h2>
+      <p class="modal-sub">登录后，饮食、体重和手机步数都会保存到你的账号里：电脑上和手机 App 看到的是同一份数据。</p>
+
+      <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+        <button class="auth-tab active" id="tab-login" type="button" data-mode="login" role="tab" aria-selected="true">登录</button>
+        <button class="auth-tab" id="tab-register" type="button" data-mode="register" role="tab" aria-selected="false">注册新账号</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="auth-field">
+          <span>用户名</span>
+          <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="3–20 位字母、数字或下划线" maxlength="32" required />
+        </label>
+        <label class="auth-field">
+          <span>密码</span>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="至少 6 位" maxlength="128" required />
+        </label>
+        <label class="auth-field" id="auth-display-wrap" hidden>
+          <span>昵称（可选）</span>
+          <input id="auth-display" name="display_name" type="text" placeholder="怎么称呼你" maxlength="40" />
+        </label>
+        <p class="auth-error" id="auth-error" hidden></p>
+        <button type="submit" class="auth-submit" id="auth-submit">登录</button>
+      </form>
+
+      <div class="auth-divider"><span>或者</span></div>
+      <button class="auth-guest" id="auth-guest" type="button">先以访客体验（使用共享演示数据）</button>
+      <p class="auth-note">手机 App 里用同一个用户名和密码登录，步数与记录会自动同步。</p>
+    </div>
+  </div>
+
+  <script src="static/app.js?v=20261217c"></script>
 </body>
 </html>

@@ -35,6 +35,7 @@
   };
 
   let token = '';
+  let currentUser = null; // { username, displayName, isDemo }
   let busy = false;
   const history = []; // {role, content} kept in memory for the request payload
   let ws = null;
@@ -94,6 +95,11 @@
       options.body = JSON.stringify(options.json);
     }
     const resp = await fetch(url(path), Object.assign({}, options, { headers }));
+    if (resp.status === 401 && token && !path.startsWith('api/auth/')) {
+      expireAuth();
+      openAuth('login', '登录已过期，请重新登录。');
+      throw new Error('请先登录');
+    }
     if (!resp.ok) {
       let detail = `${resp.status}`;
       try {
@@ -237,6 +243,10 @@
   // ------------------------------------------------------------------- chat
 
   async function sendMessage(rawText) {
+    if (!token || !currentUser) {
+      openAuth('login', '登录或注册后即可开始对话。');
+      return;
+    }
     const text = (rawText ?? els.input.value).trim();
     if (!text || busy) return;
     stopSpeaking();
@@ -645,19 +655,44 @@
       const meals = await mealsResp.json();
       const list = $('meal-list');
       list.innerHTML = '';
-      const todays = meals.slice(0, 6);
+      const todays = meals.slice(0, 8);
       if (!todays.length) {
-        list.appendChild(el('li', 'empty', '今天还没有饮食记录'));
+        list.appendChild(el('li', 'empty', '今天还没有饮食记录，点右上角「+ 添加」'));
       } else {
         todays.forEach((m) => {
-          const li = el('li');
-          li.appendChild(el('span', 'meal-name', m.food_name));
-          li.appendChild(el('span', 'meal-kcal', `${Math.round(m.kcal)} kcal`));
+          const li = el('li', 'meal-item');
+          const main = el('div', 'meal-main');
+          main.appendChild(el('span', 'meal-name', m.food_name));
+          const meta = [MEAL_LABELS[m.meal_type] || m.meal_type || '餐', `${Math.round(m.kcal)} kcal`];
+          if (m.protein_g) meta.push(`蛋白 ${Math.round(m.protein_g)} g`);
+          main.appendChild(el('span', 'meal-sub', meta.join(' · ')));
+          li.appendChild(main);
+
+          const del = el('button', 'meal-del');
+          del.type = 'button';
+          del.title = '删除这条记录';
+          del.setAttribute('aria-label', '删除这条记录');
+          del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+          del.onclick = () => void deleteMeal(m.id, del);
+          li.appendChild(del);
           list.appendChild(li);
         });
       }
     } catch (e) {
       $('nightly-text').textContent = `加载失败：${e.message}`;
+    }
+  }
+
+  async function deleteMeal(id, btn) {
+    if (!id || !token) return;
+    if (btn) btn.disabled = true;
+    try {
+      await api(`api/logs/meals/${id}`, { method: 'DELETE' });
+      await loadSummary();
+      els.hint.textContent = '已删除这条饮食记录。';
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      els.hint.textContent = `删除失败：${e.message}`;
     }
   }
 
@@ -856,6 +891,252 @@
     els.hint.textContent = '已开始新会话。';
   }
 
+  // ------------------------------------------------------------- accounts
+
+  const AUTH_KEY = 'wm.agent.auth.v1';
+  let authMode = 'login';
+
+  function readSavedAuth() {
+    try {
+      const raw = localStorage.getItem(AUTH_KEY);
+      const data = raw ? JSON.parse(raw) : null;
+      return data && typeof data.token === 'string' && data.token ? data : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function persistAuth() {
+    try {
+      if (!token || !currentUser) {
+        localStorage.removeItem(AUTH_KEY);
+        return;
+      }
+      localStorage.setItem(AUTH_KEY, JSON.stringify({
+        token,
+        username: currentUser.username,
+        displayName: currentUser.displayName,
+        isDemo: !!currentUser.isDemo,
+      }));
+    } catch (_) { /* storage may be unavailable */ }
+  }
+
+  function updateAccountUI() {
+    const loginBtn = $('btn-login');
+    const menu = $('user-menu');
+    if (!loginBtn || !menu) return;
+    if (currentUser) {
+      loginBtn.hidden = true;
+      menu.hidden = false;
+      $('user-name').textContent = currentUser.displayName || currentUser.username;
+      $('user-avatar').textContent = String(currentUser.username || 'U').slice(0, 1).toUpperCase();
+      menu.title = `当前账号：${currentUser.username}${currentUser.isDemo ? '（访客演示数据，不与个人账号同步）' : '（电脑与手机同步中）'}`;
+    } else {
+      loginBtn.hidden = false;
+      menu.hidden = true;
+    }
+  }
+
+  function clearAuthState() {
+    token = '';
+    currentUser = null;
+    try { localStorage.removeItem(AUTH_KEY); } catch (_) { /* ignore */ }
+    updateAccountUI();
+  }
+
+  function expireAuth() {
+    clearAuthState();
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    const isReg = authMode === 'register';
+    $('tab-login').classList.toggle('active', !isReg);
+    $('tab-register').classList.toggle('active', isReg);
+    $('tab-login').setAttribute('aria-selected', String(!isReg));
+    $('tab-register').setAttribute('aria-selected', String(isReg));
+    $('auth-title').textContent = isReg ? '注册 WeightMate 账号' : '登录你的健康账号';
+    $('auth-submit').textContent = isReg ? '注册并开始使用' : '登录';
+    $('auth-display-wrap').hidden = !isReg;
+    $('auth-password').autocomplete = isReg ? 'new-password' : 'current-password';
+    $('auth-error').hidden = true;
+  }
+
+  function openAuth(mode, message) {
+    const modal = $('auth-modal');
+    if (!modal) return;
+    modal.hidden = false;
+    $('auth-username').value = '';
+    $('auth-password').value = '';
+    $('auth-display').value = '';
+    setAuthMode(mode || 'login');
+    if (message) {
+      $('auth-error').textContent = message;
+      $('auth-error').hidden = false;
+    }
+    setTimeout(() => { try { $('auth-username').focus(); } catch (_) { /* ignore */ } }, 30);
+  }
+
+  function closeAuth() {
+    const modal = $('auth-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  function signedOutState() {
+    history.length = 0;
+    els.messages.innerHTML = '';
+    stopSpeaking();
+    const mealList = $('meal-list');
+    if (mealList) mealList.innerHTML = '<li class="empty">登录后查看今日记录</li>';
+    const reportList = $('report-list');
+    if (reportList) reportList.innerHTML = '<li class="empty">登录后查看历史报告</li>';
+    const nightly = $('nightly-text');
+    if (nightly) nightly.textContent = '登录后显示今日小结。';
+    ['sum-kcal', 'sum-protein', 'sum-meals', 'sum-weight'].forEach((id) => {
+      const node = $(id);
+      if (node) node.textContent = '–';
+    });
+  }
+
+  async function applyAuth(data) {
+    const username = String(data.username || '').trim().toLowerCase();
+    token = data.token || '';
+    currentUser = {
+      username,
+      displayName: data.display_name || username,
+      isDemo: username === 'demo',
+    };
+    persistAuth();
+    updateAccountUI();
+    closeAuth();
+    history.length = 0;
+    els.messages.innerHTML = '';
+    stopSpeaking();
+    sessionId = `s-${Date.now().toString(36)}`;
+    try { localStorage.setItem('wm.agent.session.v1', sessionId); } catch (_) { /* ignore */ }
+    await restoreHistory();
+    await loadSummary();
+    await loadReports();
+    els.hint.textContent = currentUser.isDemo
+      ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
+      : `已登录：${currentUser.displayName || currentUser.username}。数据保存在你的账号里，手机 App 登录同一账号即可同步。`;
+  }
+
+  async function submitAuth() {
+    const username = $('auth-username').value.trim().toLowerCase();
+    const password = $('auth-password').value;
+    const display = $('auth-display').value.trim();
+    const err = $('auth-error');
+    const showErr = (msg) => { err.textContent = msg; err.hidden = false; };
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      showErr('用户名需为 3–20 位字母、数字或下划线。');
+      return;
+    }
+    if (password.length < 6) {
+      showErr('密码至少 6 位。');
+      return;
+    }
+    const btn = $('auth-submit');
+    btn.disabled = true;
+    try {
+      const isReg = authMode === 'register';
+      const body = isReg ? { username, password, display_name: display } : { username, password };
+      const resp = await fetch(url(isReg ? 'api/auth/register' : 'api/auth/login'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || data.message || `请求失败（${resp.status}）`);
+      await applyAuth(data);
+    } catch (e) {
+      showErr(e.message || '网络异常，请稍后重试。');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function enterGuest() {
+    const btn = $('auth-guest');
+    const err = $('auth-error');
+    err.hidden = true;
+    btn.disabled = true;
+    try {
+      const resp = await fetch(url('api/auth/token'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'demo' }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || '访客登录失败');
+      await applyAuth({ ...data, username: 'demo', display_name: '访客（演示数据）' });
+    } catch (e) {
+      err.textContent = e.message || '访客登录失败，请稍后再试。';
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function logout() {
+    clearAuthState();
+    signedOutState();
+    openAuth('login');
+  }
+
+  // --------------------------------------------------------- editable records
+
+  async function submitMeal() {
+    if (!token) { openAuth('login', '请先登录后再记录饮食。'); return; }
+    const err = $('meal-error');
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    const name = $('meal-name').value.trim();
+    const kcal = Number($('meal-kcal').value);
+    const protein = Number($('meal-protein').value || 0);
+    if (!name) return fail('请填写食物名称。');
+    if (!Number.isFinite(kcal) || kcal < 0 || kcal > 5000) return fail('热量需在 0–5000 千卡之间。');
+    if (!Number.isFinite(protein) || protein < 0 || protein > 500) return fail('蛋白质需在 0–500 克之间。');
+    try {
+      await api('api/logs/meals', {
+        method: 'POST',
+        json: {
+          food_name: name,
+          kcal,
+          protein_g: protein,
+          meal_type: $('meal-type').value || 'meal',
+          source: 'web',
+        },
+      });
+      err.hidden = true;
+      $('meal-form').reset();
+      $('meal-form').hidden = true;
+      await loadSummary();
+      els.hint.textContent = '已保存饮食记录。';
+    } catch (e) {
+      fail(`保存失败：${e.message}`);
+    }
+  }
+
+  async function submitWeight() {
+    if (!token) { openAuth('login', '请先登录后再记录体重。'); return; }
+    const err = $('weight-error');
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    const value = Number($('weight-input').value);
+    if (!Number.isFinite(value) || value <= 20 || value >= 400) {
+      return fail('体重需在 20–400 kg 之间。');
+    }
+    try {
+      await api('api/logs/weights', { method: 'POST', json: { weight_kg: value } });
+      err.hidden = true;
+      $('weight-form').reset();
+      $('weight-form').hidden = true;
+      await loadSummary();
+      els.hint.textContent = '已记录体重。';
+    } catch (e) {
+      fail(`保存失败：${e.message}`);
+    }
+  }
+
   async function init() {
     setupSpeechRecognition();
 
@@ -870,23 +1151,65 @@
       els.status.className = 'pill pill-err';
     }
 
-    try {
-      const resp = await fetch(url('api/auth/token'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'demo' }),
-      });
-      const data = await resp.json();
-      token = data.token || '';
-    } catch (e) {
-      els.status.textContent = '鉴权失败';
-      els.status.className = 'pill pill-err';
-    }
+    updateAccountUI();
+    signedOutState();
 
-    await restoreHistory();
-    await loadSummary();
-    await loadReports();
+    const saved = readSavedAuth();
+    if (saved) {
+      token = saved.token;
+      try {
+        const resp = await fetch(url('api/me'), { headers: { Authorization: `Bearer ${token}` } });
+        if (resp.ok) {
+          const me = await resp.json();
+          currentUser = { username: me.username, displayName: me.display_name || me.username, isDemo: !!me.is_demo };
+          persistAuth();
+          updateAccountUI();
+          await restoreHistory();
+          await loadSummary();
+          await loadReports();
+          els.hint.textContent = currentUser.isDemo
+            ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
+            : `已登录：${currentUser.displayName || currentUser.username}。`;
+          return;
+        }
+      } catch (_) { /* fall through to login */ }
+      clearAuthState();
+      signedOutState();
+    }
+    openAuth('login');
   }
+
+
+  // account UI
+  $('btn-login').addEventListener('click', () => openAuth('login'));
+  $('btn-logout').addEventListener('click', logout);
+  $('auth-close').addEventListener('click', closeAuth);
+  $('auth-modal').addEventListener('click', (e) => { if (e.target.id === 'auth-modal') closeAuth(); });
+  $('tab-login').addEventListener('click', () => setAuthMode('login'));
+  $('tab-register').addEventListener('click', () => setAuthMode('register'));
+  $('auth-form').addEventListener('submit', (e) => { e.preventDefault(); void submitAuth(); });
+  $('auth-guest').addEventListener('click', () => void enterGuest());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAuth(); });
+
+  // quick forms in the sidebar
+  $('btn-add-meal').addEventListener('click', () => {
+    const form = $('meal-form');
+    const opening = form.hidden;
+    form.hidden = !opening;
+    $('meal-error').hidden = true;
+    if (opening) $('meal-name').focus();
+  });
+  $('meal-cancel').addEventListener('click', () => { $('meal-form').hidden = true; $('meal-error').hidden = true; });
+  $('meal-form').addEventListener('submit', (e) => { e.preventDefault(); void submitMeal(); });
+  $('btn-weight-toggle').addEventListener('click', () => {
+    const form = $('weight-form');
+    const opening = form.hidden;
+    form.hidden = !opening;
+    $('weight-error').hidden = true;
+    if (opening) $('weight-input').focus();
+  });
+  $('weight-cancel').addEventListener('click', () => { $('weight-form').hidden = true; $('weight-error').hidden = true; });
+  $('weight-form').addEventListener('submit', (e) => { e.preventDefault(); void submitWeight(); });
 
   els.send.addEventListener('click', () => void sendMessage());
   els.input.addEventListener('keydown', (e) => {
