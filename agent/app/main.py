@@ -5,6 +5,7 @@ Run locally:  uvicorn app.main:app --reload --port 8003
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -60,7 +61,7 @@ from .models import (
 from .rag import rag
 from .scheduler import generate_daily_summaries, nightly_loop, run_missed_summary_if_needed
 from .sync import sync_sink
-from .security import current_user, issue_token, verify_confirm_token, verify_token
+from .security import current_user, issue_token, parse_user_passwords, verify_confirm_token, verify_token
 from .tools import (
     MET_BY_INTENSITY,
     ProfileOutKeys,
@@ -161,7 +162,25 @@ async def health() -> dict:
 
 @app.post("/api/auth/token", response_model=TokenResponse)
 async def auth_token(payload: TokenRequest, session: Session = Depends(get_session)) -> TokenResponse:
+    """Issue a bearer token.
+
+    - `demo` is the shared demo account and stays password-less for the live demo;
+    - any other username needs a matching password from `USER_PASSWORDS`
+      (HTTP 401 on mismatch / missing password);
+    - unknown usernames are refused with 403 unless `ALLOW_FREE_SIGNUP=1`
+      (local development and the offline test-suite only).
+    """
     username = payload.username.strip().lower()
+    passwords = parse_user_passwords(settings.user_passwords)
+    if username != "demo":
+        if username in passwords:
+            if not payload.password or not hmac.compare_digest(str(payload.password), passwords[username]):
+                raise HTTPException(status_code=401, detail="用户名或口令不正确")
+        elif not settings.allow_free_signup:
+            raise HTTPException(
+                status_code=403,
+                detail="该用户名不可自助登录：请使用演示账号 demo，或由管理员在 USER_PASSWORDS 中配置口令",
+            )
     get_or_create_user(session, username)
     return TokenResponse(token=issue_token(username), expires_in=settings.token_ttl_seconds)
 

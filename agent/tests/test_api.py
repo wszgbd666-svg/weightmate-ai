@@ -13,6 +13,8 @@ os.environ["LLM_API_KEY"] = ""
 os.environ["VISION_API_KEY"] = ""
 os.environ["VISION_MODEL"] = ""
 os.environ["APP_SECRET"] = "test-secret"
+os.environ["ALLOW_FREE_SIGNUP"] = "1"
+os.environ["USER_PASSWORDS"] = ""
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
