@@ -74,9 +74,9 @@ describe('fetchAgentToken / pushSteps', () => {
     const { impl, calls } = fakeFetch(() => ({ ok: true, json: { token: 'tok-1', expires_in: 604800 } }));
     const issued = await fetchAgentToken('https://agent.example/agent', 'demo', impl);
     assert.deepEqual(issued, { token: 'tok-1', expiresIn: 604800 });
-    assert.equal(calls[0].url, 'https://agent.example/agent/api/auth/token');
-    assert.equal(calls[0].init?.method, 'POST');
-    assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { username: 'demo' });
+    assert.equal(calls[0]!.url, 'https://agent.example/agent/api/auth/token');
+    assert.equal(calls[0]!.init?.method, 'POST');
+    assert.deepEqual(JSON.parse(String(calls[0]!.init?.body)), { username: 'demo' });
   });
 
   it('returns null on HTTP or network failure instead of throwing', async () => {
@@ -90,11 +90,11 @@ describe('fetchAgentToken / pushSteps', () => {
     const { impl, calls } = fakeFetch(() => ({ ok: true }));
     const ok = await pushSteps('https://agent.example/agent', 'tok-1', { steps: 4321 }, impl);
     assert.equal(ok, true);
-    assert.equal(calls[0].url, 'https://agent.example/agent/api/steps');
-    assert.equal(calls[0].init?.method, 'PUT');
-    const headers = calls[0].init?.headers as Record<string, string>;
+    assert.equal(calls[0]!.url, 'https://agent.example/agent/api/steps');
+    assert.equal(calls[0]!.init?.method, 'PUT');
+    const headers = calls[0]!.init?.headers as Record<string, string>;
     assert.equal(headers.Authorization, 'Bearer tok-1');
-    assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { steps: 4321 });
+    assert.deepEqual(JSON.parse(String(calls[0]!.init?.body)), { steps: 4321 });
   });
 
   it('reports false when the server rejects the upload', async () => {
