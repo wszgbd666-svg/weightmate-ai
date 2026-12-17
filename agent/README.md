@@ -6,7 +6,7 @@
 - 接口文档（自动生成）：`/agent/docs`（FastAPI Swagger UI），`/agent/openapi.json`
 - SDD 文档：`../docs/sdd/01-spec.md`、`02-design.md`、`03-tasks.md`、`04-product-analysis.md`
 
-## 功能一览（v1.2）
+## 功能一览（v1.5）
 
 | 能力 | 实现 |
 | --- | --- |
@@ -21,11 +21,12 @@
 | 图片识别 | 上传前校验类型与大小 → 菜品 / 热量 / 蛋白质·碳水·脂肪 / 置信度 / 建议 → **可编辑表单**（名称/热量/三大营养素/餐次）→ 标注「AI 估算，仅供参考」→ 确认保存（`source=vision`）或放弃 |
 | 视频识别 | 前端校验类型/≤50MB/≤120 秒 → 抽 4 帧 → 视觉模型返回**结构化 JSON**（summary / activity{is_exercise,name,confidence} / issues / suggestions）→ 置信度 <0.3 或无法确认时显示「无法确认」不编造动作；可「记为运动」写入 `exercise_logs`（消耗按公式估算）；附免责声明 |
 | 每日报告 | `generate_daily_summary` 工具与 `PUT /api/reports/daily/{day}`：饮食、运动、步数、体重、目标完成度、缺失项、次日建议（模板化，基于真实数据）；每天 21:00 由 `scheduler.py` 生成，启动时补跑漏掉的当天报告 |
+| 手机 ↔ 电脑双向同步（v1.5.1） | `POST /api/sync`：手机 App 以记录 UUID 作为 `client_id` 推送 饮食(`meal_logs`) / 体重(`weight_logs`) / 运动(`exercise_logs`)、删除墓碑、`profile`/`goal` 文档；服务端按 `(user_id, client_id)` 幂等 upsert（墓碑优先）、旧数据自动补 `client_id`、文档按 `updatedAt` LWW；返回合并后的全量列表，App 逐条对齐本地（新增/更新/删除），网页端实时可见；步数继续走 `PUT /api/steps`。网页新建记录同样生成 `client_id`，App 拉取后不重复 |
 | App 同步 | 可选：配置 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` 后，智能体确认写入的饮食/体重/运动/资料/目标会以 `service_role` 镜像到 App 的 Supabase 表（`food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`），失败只记日志不影响主流程；未配置时完全关闭 |
-| 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
+| 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries` `sync_docs`；`meal_logs`/`weight_logs`/`exercise_logs` 含 `client_id`、`updated_at`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
 | 鉴权与账号（v1.5） | `POST /api/auth/register`（用户名 3–20 位字母数字下划线、密码≥6）与 `POST /api/auth/login` 签发 HMAC-SHA256 Bearer token，密码以 PBKDF2-SHA256 加盐存储（`users.password_hash`）；`POST /api/auth/token` 兼容旧流程：注册用户须带密码，`demo` 为免密访客账号，`USER_PASSWORDS` 仍可配静态账号，`ALLOW_FREE_SIGNUP=1` 仅本地/测试用。除 `/api/health`、`/api/auth/*`、`/`、`/static/*` 外均需 Bearer |
 | 异常处理 | 统一 422/500 JSON；SSE 生成器异常发 `event: error`；工具异常不泄漏内部信息；WebSocket 单轮失败不断开 |
-| 前端 | `static/` 单页：聊天（SSE/WS）、确认卡片、工具 ✓/✗ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总、历史报告面板（近 7 天，可展开全文）、服务端会话恢复与「新会话」 |
+| 前端 | `static/` 单页：邮箱注册/登录/访客弹窗、聊天（SSE/WS）、确认卡片、工具 ✗/✓ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总（含今日运动、今日步数）与可编辑记录（添加/删除饮食、记录体重、记录体重按钮）、历史报告面板、服务端会话恢复与「新会话」；`app-shell` 全屏布局 |
 
 ## 目录结构
 
