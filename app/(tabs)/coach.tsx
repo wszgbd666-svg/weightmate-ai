@@ -1,7 +1,11 @@
-import { assessPromptRisk, type ChatMessage } from '@weightmate/shared';
+import { assessPromptRisk, type ChatMessage, type MealType } from '@weightmate/shared';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,12 +17,34 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, EmptyState, Row } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
-import { askCoach } from '../../src/lib/ai';
+import { askCoach, estimateFoodFromPhoto, type FoodEstimate } from '../../src/lib/ai';
 import { aiErrorMessage } from '../../src/lib/errorMessage';
 import { buildCoachContext } from '../../src/lib/coachContext';
+import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
+import {
+  canRecognizeSpeech,
+  cancelListening,
+  cleanForSpeech,
+  listenOnce,
+  requestMicPermission,
+  speak,
+  stopListening,
+  stopSpeaking,
+} from '../../src/lib/voice';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
 import { useTheme } from '../../src/theme';
+
+/** Chat bubble plus optional photo / food estimate that only lives on this screen. */
+type CoachBubble = ChatMessage & {
+  imageUri?: string;
+  food?: FoodEstimate;
+  recorded?: boolean;
+};
+
+function toPlain(list: CoachBubble[]): ChatMessage[] {
+  return list.map(({ id, role, content, createdAt, kind }) => ({ id, role, content, createdAt, kind }));
+}
 
 export default function CoachScreen() {
   const { c, spacing, radius } = useTheme();
@@ -26,14 +52,28 @@ export default function CoachScreen() {
   const app = useApp();
   const d = useDashboard();
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<CoachBubble[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [ttsOn, setTtsOn] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const aliveRef = useRef(true);
+  const speechLang = language === 'zh' ? 'zh-CN' : 'en-US';
 
   const suggestions = [t('coach.suggestion1'), t('coach.suggestion2'), t('coach.suggestion3'), t('coach.suggestion4')];
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      cancelListening();
+      stopSpeaking();
+    };
+  }, []);
 
   // Bug 8: restore the transcript so closing the app does not lose the conversation.
   const loadChatHistory = app.loadChatHistory;
@@ -51,11 +91,25 @@ export default function CoachScreen() {
     };
   }, [loadChatHistory]);
 
+  const maybeSpeak = (text: string) => {
+    if (!ttsOn) return;
+    const clean = cleanForSpeech(text);
+    if (clean) void speak(clean, speechLang);
+  };
+
+  const toggleTts = () => {
+    setTtsOn((prev) => {
+      const next = !prev;
+      if (!next) stopSpeaking();
+      return next;
+    });
+  };
+
   const send = async (text: string) => {
     const content = text.trim();
-    if (!content || busy) return;
+    if (!content || busy || photoBusy) return;
     setError(null);
-    const userMessage: ChatMessage = {
+    const userMessage: CoachBubble = {
       id: `u-${Date.now()}`,
       role: 'user',
       content,
@@ -70,7 +124,7 @@ export default function CoachScreen() {
     // an immediate, consistent reply and no quota is spent.
     const risk = assessPromptRisk(content, language);
     if (risk.level === 'block' && risk.message) {
-      const refusal: ChatMessage = {
+      const refusal: CoachBubble = {
         id: `s-${Date.now()}`,
         role: 'assistant',
         content: t(risk.message),
@@ -78,7 +132,8 @@ export default function CoachScreen() {
         kind: 'text',
       };
       setMessages((prev) => [...prev, refusal]);
-      await app.saveChatHistory([...nextMessages, refusal]);
+      await app.saveChatHistory(toPlain([...nextMessages, refusal]));
+      maybeSpeak(refusal.content);
       return;
     }
 
@@ -100,7 +155,7 @@ export default function CoachScreen() {
         messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
         context,
       });
-      const answer: ChatMessage = {
+      const answer: CoachBubble = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         content: result.content,
@@ -110,7 +165,8 @@ export default function CoachScreen() {
       if (typeof result.remaining === 'number') setRemaining(result.remaining);
       setMessages((prev) => [...prev, answer]);
       // Persist the turn so the next launch can restore it.
-      await app.saveChatHistory([...nextMessages, answer]);
+      await app.saveChatHistory(toPlain([...nextMessages, answer]));
+      maybeSpeak(answer.content);
     } catch (e) {
       setError(aiErrorMessage(t, e));
     } finally {
@@ -118,6 +174,169 @@ export default function CoachScreen() {
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     }
   };
+
+  // ------------------------------------------------------------- voice input
+  const startVoice = async () => {
+    if (listening) {
+      stopListening();
+      return;
+    }
+    if (busy || photoBusy) return;
+    setError(null);
+    setInput('');
+
+    const granted = await requestMicPermission();
+    if (!aliveRef.current) return;
+    if (!granted) {
+      setError(t('coach.micPermission'));
+      return;
+    }
+    const available = await canRecognizeSpeech();
+    if (!aliveRef.current) return;
+    if (!available) {
+      setError(t('coach.voiceUnavailable'));
+      return;
+    }
+
+    setListening(true);
+    try {
+      const text = (await listenOnce(speechLang)).trim();
+      if (!aliveRef.current) return;
+      setListening(false);
+      if (text) {
+        setInput(text);
+        void send(text);
+      }
+    } catch (e) {
+      if (!aliveRef.current) return;
+      setListening(false);
+      const message = e instanceof Error ? e.message : '';
+      if (message.includes('E_CANCELLED')) return;
+      setError(t('coach.voiceFailed'));
+    }
+  };
+
+  // ---------------------------------------------------------- photo estimate
+  const recordEstimate = async (messageId: string, est: FoodEstimate) => {
+    try {
+      const consumedAt = isoFromParts(todayIso(), nowTime()) ?? new Date().toISOString();
+      const hour = new Date().getHours();
+      const mealType: MealType = hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 21 ? 'dinner' : 'snack';
+      await app.addRecord('food', {
+        consumedAt,
+        mealType,
+        name: est.name,
+        quantityG: est.quantityG,
+        kcal: est.kcal,
+        proteinG: est.proteinG,
+        carbsG: est.carbsG,
+        fatG: est.fatG,
+        fiberG: est.fiberG,
+        source: 'ai_estimate',
+        confidence: est.confidence,
+        note: null,
+      });
+      if (!aliveRef.current) return;
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, recorded: true } : m)));
+    } catch {
+      if (aliveRef.current) setError(t('coach.recordFailed'));
+    }
+  };
+
+  const takePhoto = async (fromCamera: boolean) => {
+    if (busy || photoBusy || listening) return;
+    setError(null);
+    const permission = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!aliveRef.current) return;
+    if (!permission.granted) {
+      setError(t('record.needPhotoPermission'));
+      return;
+    }
+    const result = fromCamera
+      ? await ImagePicker.launchCameraAsync({ quality: 0.7, allowsEditing: false })
+      : await ImagePicker.launchImageLibraryAsync({
+          quality: 0.7,
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        });
+    if (!aliveRef.current) return;
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (!asset?.uri) return;
+
+    const userMessage: CoachBubble = {
+      id: `uph-${Date.now()}`,
+      role: 'user',
+      content: t('coach.photoUserMsg'),
+      createdAt: new Date().toISOString(),
+      kind: 'text',
+      imageUri: asset.uri,
+    };
+    const nextMessages = [...messages, userMessage];
+    setMessages(nextMessages);
+    setPhotoBusy(true);
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+
+    try {
+      // Same downscale as the food form: keeps the base64 payload well under the
+      // Edge Function body limit while staying clear enough for recognition.
+      const shrunk = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        [{ resize: { width: 1024 } }],
+        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!shrunk.base64) throw new Error('image_encode_failed');
+      const est = await estimateFoodFromPhoto({
+        base64: shrunk.base64,
+        mimeType: 'image/jpeg',
+        locale: language,
+      });
+      if (!aliveRef.current) return;
+      const answer: CoachBubble = {
+        id: `aph-${Date.now()}`,
+        role: 'assistant',
+        content: t('coach.foodEstimate', {
+          name: est.name,
+          kcal: est.kcal,
+          protein: Math.round(est.proteinG),
+          carbs: Math.round(est.carbsG),
+          fat: Math.round(est.fatG),
+          grams: Math.round(est.quantityG),
+          confidence: Math.round(est.confidence * 100),
+        }),
+        createdAt: new Date().toISOString(),
+        kind: 'text',
+        food: est,
+        recorded: false,
+      };
+      const withAnswer = [...nextMessages, answer];
+      setMessages(withAnswer);
+      await app.saveChatHistory(toPlain(withAnswer));
+      maybeSpeak(answer.content);
+    } catch (e) {
+      if (aliveRef.current) setError(aiErrorMessage(t, e));
+    } finally {
+      if (aliveRef.current) setPhotoBusy(false);
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    }
+  };
+
+  const pickPhoto = () => {
+    if (busy || photoBusy || listening) return;
+    Alert.alert(t('coach.photo'), undefined, [
+      { text: t('coach.photoCamera'), onPress: () => void takePhoto(true) },
+      { text: t('coach.photoLibrary'), onPress: () => void takePhoto(false) },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  };
+
+  const toolbarChip = {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  } as const;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas }} edges={['top']}>
@@ -177,6 +396,7 @@ export default function CoachScreen() {
           ) : (
             messages.map((message) => {
               const mine = message.role === 'user';
+              const est = message.food;
               return (
                 <View
                   key={message.id}
@@ -190,6 +410,13 @@ export default function CoachScreen() {
                     padding: spacing.md,
                   }}
                 >
+                  {message.imageUri ? (
+                    <Image
+                      source={{ uri: message.imageUri }}
+                      style={{ width: 180, height: 180, borderRadius: radius.md, marginBottom: 6 }}
+                      resizeMode="cover"
+                    />
+                  ) : null}
                   <Text
                     style={{
                       color: mine ? c.accentContrast : c.text,
@@ -199,15 +426,41 @@ export default function CoachScreen() {
                   >
                     {message.content}
                   </Text>
+                  {est ? (
+                    <Pressable
+                      onPress={() => void recordEstimate(message.id, est)}
+                      disabled={Boolean(message.recorded)}
+                      style={{
+                        marginTop: 8,
+                        alignSelf: 'flex-start',
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: radius.md,
+                        backgroundColor: message.recorded ? c.surfaceMuted : c.accent,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: message.recorded ? c.textTertiary : c.accentContrast,
+                          fontSize: 13,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {message.recorded ? t('coach.recorded') : t('coach.recordMeal')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })
           )}
 
-          {busy ? (
+          {busy || photoBusy ? (
             <Row justify="flex-start" style={{ gap: 8 }}>
               <ActivityIndicator color={c.accent} />
-              <Text style={{ color: c.textTertiary, fontSize: 12 }}>{t('coach.thinking')}</Text>
+              <Text style={{ color: c.textTertiary, fontSize: 12 }}>
+                {photoBusy ? t('coach.recognizing') : t('coach.thinking')}
+              </Text>
             </Row>
           ) : null}
 
@@ -218,49 +471,119 @@ export default function CoachScreen() {
           </Text>
         </ScrollView>
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            gap: spacing.sm,
-            padding: spacing.md,
-            paddingHorizontal: spacing.lg,
-            borderTopWidth: 1,
-            borderTopColor: c.border,
-            backgroundColor: c.surface,
-          }}
-        >
-          <TextInput
-            value={input}
-            onChangeText={setInput}
-            placeholder={t('coach.placeholder')}
-            placeholderTextColor={c.textTertiary}
-            multiline
+        <View style={{ borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface }}>
+          <View
             style={{
-              flex: 1,
-              maxHeight: 110,
-              color: c.text,
-              fontSize: 15,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm + 2,
-              backgroundColor: c.surfaceMuted,
-              borderRadius: radius.lg,
-            }}
-          />
-          <Pressable
-            onPress={() => void send(input)}
-            disabled={busy || input.trim().length === 0}
-            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
               paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.md,
-              borderRadius: radius.lg,
-              backgroundColor: input.trim() ? c.accent : c.surfaceMuted,
+              paddingTop: spacing.sm,
             }}
           >
-            <Text style={{ color: input.trim() ? c.accentContrast : c.textTertiary, fontSize: 14, fontWeight: '600' }}>
-              {t('coach.send')}
-            </Text>
-          </Pressable>
+            <Pressable
+              onPress={() => void startVoice()}
+              disabled={busy || photoBusy}
+              style={{
+                ...toolbarChip,
+                borderColor: listening ? c.danger : c.border,
+                backgroundColor: listening ? c.accentSoft : c.surfaceMuted,
+                opacity: busy || photoBusy ? 0.5 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  color: listening ? c.danger : c.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: '600',
+                }}
+              >
+                {listening ? t('coach.listening') : t('coach.voice')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={pickPhoto}
+              disabled={busy || photoBusy || listening}
+              style={{
+                ...toolbarChip,
+                borderColor: c.border,
+                backgroundColor: c.surfaceMuted,
+                opacity: busy || photoBusy || listening ? 0.5 : 1,
+              }}
+            >
+              <Text style={{ color: c.textSecondary, fontSize: 12.5, fontWeight: '600' }}>
+                {photoBusy ? t('coach.recognizing') : t('coach.photo')}
+              </Text>
+            </Pressable>
+            <View style={{ flex: 1 }} />
+            <Pressable
+              onPress={toggleTts}
+              style={{
+                ...toolbarChip,
+                borderColor: ttsOn ? c.accent : c.border,
+                backgroundColor: ttsOn ? c.accentSoft : c.surfaceMuted,
+              }}
+            >
+              <Text
+                style={{
+                  color: ttsOn ? c.accent : c.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: '600',
+                }}
+              >
+                {ttsOn ? t('coach.ttsOn') : t('coach.ttsOff')}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              gap: spacing.sm,
+              padding: spacing.md,
+              paddingHorizontal: spacing.lg,
+              backgroundColor: c.surface,
+            }}
+          >
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder={t('coach.placeholder')}
+              placeholderTextColor={c.textTertiary}
+              multiline
+              style={{
+                flex: 1,
+                maxHeight: 110,
+                color: c.text,
+                fontSize: 15,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm + 2,
+                backgroundColor: c.surfaceMuted,
+                borderRadius: radius.lg,
+              }}
+            />
+            <Pressable
+              onPress={() => void send(input)}
+              disabled={busy || photoBusy || input.trim().length === 0}
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderRadius: radius.lg,
+                backgroundColor: input.trim() && !busy && !photoBusy ? c.accent : c.surfaceMuted,
+              }}
+            >
+              <Text
+                style={{
+                  color: input.trim() && !busy && !photoBusy ? c.accentContrast : c.textTertiary,
+                  fontSize: 14,
+                  fontWeight: '600',
+                }}
+              >
+                {t('coach.send')}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

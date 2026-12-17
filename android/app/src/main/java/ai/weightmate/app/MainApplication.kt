@@ -26,6 +26,7 @@ class MainApplication : Application(), ReactApplication {
             // Local packages (in-tree): step counter reads the raw sensor value that
             // expo-sensors does not expose on Android.
             packages.add(StepCounterPackage())
+            packages.add(VoicePackage())
             return packages
           }
 
