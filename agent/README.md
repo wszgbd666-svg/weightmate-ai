@@ -23,7 +23,7 @@
 | 每日报告 | `generate_daily_summary` 工具与 `PUT /api/reports/daily/{day}`：饮食、运动、步数、体重、目标完成度、缺失项、次日建议（模板化，基于真实数据）；每天 21:00 由 `scheduler.py` 生成，启动时补跑漏掉的当天报告 |
 | App 同步 | 可选：配置 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_USER_MAP` 后，智能体确认写入的饮食/体重/运动/资料/目标会以 `service_role` 镜像到 App 的 Supabase 表（`food_records` `weight_records` `exercise_records` `user_profiles` `health_goals`），失败只记日志不影响主流程；未配置时完全关闭 |
 | 数据库 | SQLModel + SQLite：`users` `user_profiles` `meal_logs` `weight_logs` `exercise_logs` `step_logs` `chat_logs` `chat_sessions` `user_memories` `daily_summaries`；`app/migrate.py` 对旧库做幂等增量迁移（只加列/加表/加索引） |
-| 鉴权 | `POST /api/auth/token` 签发 HMAC-SHA256 Bearer token；除 `/api/health`、`/api/auth/token`、`/`、`/static/*` 外均需 Bearer |
+| 鉴权（v1.3 收敛） | `POST /api/auth/token` 签发 HMAC-SHA256 Bearer token：**`demo` 演示账号免密**；其他用户名必须在 `USER_PASSWORDS` 中配置口令（缺失/错误 401，未配置 403）；`ALLOW_FREE_SIGNUP=1` 仅用于本地/测试恢复旧行为。除 `/api/health`、`/api/auth/token`、`/`、`/static/*` 外均需 Bearer |
 | 异常处理 | 统一 422/500 JSON；SSE 生成器异常发 `event: error`；工具异常不泄漏内部信息；WebSocket 单轮失败不断开 |
 | 前端 | `static/` 单页：聊天（SSE/WS）、确认卡片、工具 ✓/✗ 标识、语音/TTS 控制、可编辑图片卡片、视频报告卡片、今日汇总、历史报告面板（近 7 天，可展开全文）、服务端会话恢复与「新会话」 |
 
@@ -78,6 +78,8 @@ uvicorn app.main:app --reload --port 8003
 | `VISION_API_KEY` / `VISION_MODEL` | 空 | 食物/视频识别需要 |
 | `DATABASE_URL` | `sqlite:///./agent.db` | SQLite 文件路径 |
 | `APP_SECRET` | `change-me-in-production` | Token 与确认令牌签名密钥 |
+| `USER_PASSWORDS` | 空 | 非 demo 用户名的口令表，JSON `{"alice":"pwd"}` 或 `alice=pwd,bob=pwd2` |
+| `ALLOW_FREE_SIGNUP` | `0` | 设为 `1` 时任意用户名免密签发（仅本地/离线测试，生产不要开） |
 | `TOKEN_TTL_SECONDS` | `604800` | Token 有效期（7 天） |
 | `NIGHTLY_HOUR` / `NIGHTLY_MINUTE` | `21` / `0` | 每日报告时间（本地时间） |
 | `SEARXNG_URL` | 空 | 配置后启用 `web_search` 工具 |
@@ -105,10 +107,10 @@ uvicorn app.main:app --reload --port 8003
 ## 测试
 
 ```bash
-cd agent && pytest -q          # 59 passed
+cd agent && pytest -q          # 66 passed
 ```
 
-测试把 `LLM_API_KEY` 置空并使用独立 `tests/test_agent.db`，不访问外网（Supabase 镜像用 `httpx.MockTransport`，视觉模型用 mock）。覆盖：健康检查/鉴权/越权、饮食与体重 CRUD（含 PATCH/DELETE）、14 个工具的校验-执行-幂等、脚本化假 LLM 下的工具循环（实时事件顺序、确认/取消/重放、无效参数、异常降级、SSE error、WebSocket）、服务端记忆与会话隔离、每日报告与 `/api/summary/run` 作用域、旧库原地迁移、RAG 18 条查询回归、Supabase 镜像字段映射/去重不镜像/失败吞掉、视频结构化解析与低置信降级。
+测试把 `LLM_API_KEY` 置空并使用独立 `tests/test_agent.db`，不访问外网（Supabase 镜像用 `httpx.MockTransport`，视觉模型用 mock）。覆盖：健康检查/鉴权/越权、饮食与体重 CRUD（含 PATCH/DELETE）、14 个工具的校验-执行-幂等、脚本化假 LLM 下的工具循环（实时事件顺序、确认/取消/重放、无效参数、异常降级、SSE error、WebSocket）、服务端记忆与会话隔离、每日报告与 `/api/summary/run` 作用域、旧库原地迁移、RAG 18 条查询回归、Supabase 镜像字段映射/去重不镜像/失败吞掉、视频结构化解析与低置信降级、token 签发策略（demo 免密 / 口令 / 403 / 422）、SQLite 在线备份与保留轮换。
 
 ## 部署（生产）
 
@@ -133,6 +135,17 @@ nginx -t && systemctl reload nginx
 curl https://app.zhinengzhuli.xyz/agent/api/health
 # {"status":"ok","llm_configured":true,"vision_configured":true,"knowledge_chunks":39,"model":"deepseek-flash","version":"1.2.0"}
 ```
+
+## 备份与恢复
+
+```bash
+# 服务器上（在线备份，无需停服；默认保留最近 7 份到 ./backups）
+cd /opt/weightmate-agent && ./venv/bin/python scripts/backup_db.py --db agent.db --out-dir backups --keep 7
+# 恢复：先停服务，再用备份覆盖 agent.db，再启动
+systemctl stop weightmate-agent && cp backups/agent-YYYYmmdd-HHMMSS.db agent.db && systemctl start weightmate-agent
+```
+
+CI：`.github/workflows/ci.yml` 的 `agent-tests` job 会在 Ubuntu 上安装依赖并运行 `python -m pytest -q` 与 `compileall`（离线，不需要任何模型 Key）。
 
 ## 演示步骤（约 2 分钟）
 

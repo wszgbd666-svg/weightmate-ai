@@ -45,6 +45,10 @@ class Settings:
     )
     app_secret: str = os.getenv("APP_SECRET", "change-me-in-production")
     token_ttl_seconds: int = int(os.getenv("TOKEN_TTL_SECONDS", str(7 * 24 * 3600)))
+    # 演示账号 demo 始终免密；其他用户名需要 USER_PASSWORDS 中的口令。
+    # ALLOW_FREE_SIGNUP=1 恢复旧行为（任意用户名免密签发），只用于本地开发与测试。
+    allow_free_signup: bool = os.getenv("ALLOW_FREE_SIGNUP", "0").strip() == "1"
+    user_passwords: str = os.getenv("USER_PASSWORDS", "")  # JSON {"alice":"pwd"} 或 alice=pwd,bob=pwd
 
     # --- 定时任务 ---
     nightly_hour: int = int(os.getenv("NIGHTLY_HOUR", "21"))

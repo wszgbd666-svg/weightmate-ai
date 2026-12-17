@@ -83,6 +83,30 @@ def verify_confirm_token(token: str) -> dict[str, Any] | None:
     return payload
 
 
+def parse_user_passwords(raw: str) -> dict[str, str]:
+    """Accepts JSON `{"alice": "pwd"}` or `alice=pwd,bob=pwd2`; malformed entries are ignored."""
+    raw = (raw or "").strip()
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            return {
+                str(key).strip().lower(): str(value).strip()
+                for key, value in data.items()
+                if str(key).strip() and str(value).strip()
+            }
+    except (ValueError, TypeError):
+        pass
+    out: dict[str, str] = {}
+    for pair in raw.split(","):
+        if "=" in pair:
+            key, _, value = pair.partition("=")
+            if key.strip() and value.strip():
+                out[key.strip().lower()] = value.strip()
+    return out
+
+
 def current_user(
     authorization: str | None = Header(default=None, description="Bearer <token>"),
     session: Session = Depends(get_session),

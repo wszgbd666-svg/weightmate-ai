@@ -154,7 +154,9 @@ class DailySummary(SQLModel, table=True):
 
 
 class TokenRequest(BaseModel):
-    username: str = Field(min_length=2, max_length=32, examples=["demo"])
+    username: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.\-]+$", examples=["demo"])
+    # 只有 demo 免密；其他用户名是否可用取决于 USER_PASSWORDS / ALLOW_FREE_SIGNUP（见 /api/auth/token）
+    password: str | None = Field(default=None, max_length=128)
 
 
 class TokenResponse(BaseModel):

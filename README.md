@@ -38,6 +38,18 @@ Next.js operations console, and a Supabase backend with Row Level Security.
 | Push notifications | ⛔ not implemented | |
 | Admin console (overview / users / revenue / AI cost / food DB) | ✅ working | Reads through admin-only RPCs |
 
+## 1.1 Branches on GitHub
+
+| Branch | Content |
+| --- | --- |
+| `main` | Initial delivery baseline (web site, admin, legacy `apps/mobile`, Supabase, agent v1.0) |
+| `feat/agent-fastapi` | Original agent feature branch (merged into `main` via `e8e8778`) |
+| `feat/phase2-agent-core` | Agent v1.1: 14 validated tools, confirm-before-write, server-side memory, profile/report/exercise/steps/memory endpoints, RAG v1.1 |
+| `feat/phase3-ux-sync` | Agent v1.2: voice chain + TTS stop, editable photo estimate (`source=vision`), structured video analysis, daily-report panel, opt-in Supabase mirror |
+| `feat/mobile-1.3.2` | **Latest App source (1.3.2)**: wellness tab, notification diagnostics, Android native step counter (`android/` tracked), opt-in step sync to the agent (`EXPO_PUBLIC_AGENT_URL`), 11 new unit tests. History rewritten to drop a previously committed `.env` (only public Supabase keys, now ignored). |
+
+> The newest mobile source lives on `feat/mobile-1.3.2` as a standalone Expo project (the `apps/mobile` folder on `main` is the pre-split version kept for the original CI build).
+
 ## 2. Repository layout
 
 ```

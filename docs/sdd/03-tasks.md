@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.2（2026-12-17） |
+| 文档版本 | v1.3（2026-12-17） |
 | 对应规格 | `docs/sdd/01-spec.md`；设计 `docs/sdd/02-design.md` |
 | GitHub 仓库 | https://github.com/wszgbd666-svg/weightmate-ai （分支 `feat/agent-fastapi` → `main`） |
 
@@ -153,3 +153,32 @@ app.js syntax ok
 - **App 端代码改动与 APK 重打**：`03-mobile-wm-src` 里把步数上传到 `PUT /api/steps`、教练页对接智能体（可选）、并把 1.3.2 源码推送 GitHub；镜像同步的真实联调需要在服务器 `.env` 配置 Supabase 服务端 key 与 `SUPABASE_USER_MAP`。
 - 真机/浏览器手测语音与视觉（需要模型 Key 与麦克风/摄像头）。
 - 第四阶段：`demo` 免密 token 收敛、CI 增加 Python job、移动端推送 GitHub、备份脚本。
+
+
+---
+
+## 8. v1.3 任务跟踪（第四阶段第一批，2026-12-17）
+
+| ID | 任务 | 规格 | 状态 | 产出文件 | GitHub 提交 / 分支 |
+| --- | --- | --- | --- | --- | --- |
+| T4-01 | Token 签发收敛：demo 免密、其他用户名需 `USER_PASSWORDS`、403/401/422、`ALLOW_FREE_SIGNUP` | F-29 | ✅ | `agent/app/security.py` `agent/app/main.py` `agent/app/models.py` `agent/app/config.py` `agent/.env.example` `agent/tests/test_auth_policy.py` | `feat/phase4-hardening` |
+| T4-02 | GitHub Actions 增加 Python job（安装依赖 + compileall + pytest） | F-30 | ✅ | `.github/workflows/ci.yml` | 同上 |
+| T4-03 | SQLite 在线备份脚本与保留轮换 + 测试 + README 恢复步骤 | F-31 | ✅ | `agent/scripts/backup_db.py` `agent/tests/test_backup.py` `agent/README.md` | 同上 |
+| T4-04 | 移动端 1.3.2 推送 GitHub（重写历史去除 `.env`；跟踪 Android 原生源码；步数同步智能体 + 11 个单测） | F-32、T4-5 | ✅ | `feat/mobile-1.3.2` 分支：`android/**` `src/lib/agent.ts` `src/lib/agentSync.ts` `src/lib/__tests__/agentSync.test.ts` `app/(tabs)/home.tsx` `.env.example` `.gitignore` | `feat/mobile-1.3.2` @ `8d4b7bd` |
+| T4-05 | 文档同步：根 README 增加分支说明；agent README；SDD 01/02/03 更新到 v1.3 | — | ✅ | `README.md` `agent/README.md` `docs/sdd/*` | 同上 |
+
+### 8.1 验证记录（本地，2026-12-17）
+
+```
+$ cd agent && python -m pytest -q
+66 passed, 1 warning in 3.00s
+$ python -c "yaml.safe_load(open('.github/workflows/ci.yml'))"  # jobs: quality, build, agent-tests
+$ tsx --test src/lib/__tests__/agentSync.test.ts   # 11 passed（移动端工作树）
+```
+
+### 8.2 本批未完成（进入下一批 / 部署）
+
+- CI 实际运行结果需推送到 GitHub 后在 Actions 页面确认（仓库私有，本机无 API token）。
+- APK 重新打包（需本机 Android SDK + JDK17，按 `docs/BUILD-APK.md` 执行）与真机验证步数/通知。
+- 生产部署（服务器替换 `agent/` + 配置 `USER_PASSWORDS`/`SUPABASE_*` + 重启）、GitHub 仓库公开/加协作者、真实 PR 流程。
+- 服务端 ASR/TTS、双向数据合并读取（App→智能体除步数外的读合并）列入后续。
