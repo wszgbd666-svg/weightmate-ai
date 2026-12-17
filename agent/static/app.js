@@ -650,6 +650,15 @@
       $('sum-weight').textContent = s.latest_weight_kg != null ? s.latest_weight_kg : '–';
       $('nightly-text').textContent = s.nightly_text || '今晚 21:00 会自动生成小结。';
 
+      try {
+        const stepsData = await (await api('api/steps')).json();
+        const stepNode = $('sum-steps');
+        if (stepNode) stepNode.textContent = (stepsData.steps || 0).toLocaleString();
+      } catch (_) {
+        const stepNode = $('sum-steps');
+        if (stepNode) stepNode.textContent = '–';
+      }
+
       const todayKey = new Date().toLocaleDateString('sv-SE');
       const mealsResp = await api(`api/logs/meals?day=${todayKey}`);
       const meals = await mealsResp.json();
@@ -992,7 +1001,7 @@
     if (reportList) reportList.innerHTML = '<li class="empty">登录后查看历史报告</li>';
     const nightly = $('nightly-text');
     if (nightly) nightly.textContent = '登录后显示今日小结。';
-    ['sum-kcal', 'sum-protein', 'sum-meals', 'sum-weight'].forEach((id) => {
+    ['sum-kcal', 'sum-protein', 'sum-meals', 'sum-weight', 'sum-steps'].forEach((id) => {
       const node = $(id);
       if (node) node.textContent = '–';
     });
