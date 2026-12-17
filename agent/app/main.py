@@ -116,6 +116,21 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=AGENT_DIR / "static"), name="static")
 
 
+@app.middleware("http")
+async def no_store_html_and_errors(request: Request, call_next):
+    """Never let browsers cache the HTML shell or 404s.
+
+    Earlier the page was served while its CSS 404'd; browsers kept the stale
+    HTML + cached 404 and stayed unstyled even after the server was fixed.
+    Static assets are cache-busted with ?v= in the HTML instead.
+    """
+    response = await call_next(request)
+    ctype = response.headers.get("content-type", "")
+    if response.status_code == 404 or ctype.startswith("text/html"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
