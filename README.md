@@ -174,5 +174,5 @@ for the full audit, including the one environment blocker left (`next build`).
 
 - 在线演示：<https://app.zhinengzhuli.xyz/agent/>
 - 运行说明：`agent/README.md`
-- SDD 文档：`docs/sdd/01-spec.md`（规格说明书）、`02-design.md`（技术设计）、`03-tasks.md`（任务清单）、`04-product-analysis.md`（竞品/画像/商业模式）
+- SDD 文档：`docs/sdd/01-spec.md`（规格说明书）、`02-design.md`（技术设计）、`03-tasks.md`（任务清单）、`04-product-analysis.md`（竞品/画像/商业模式）、`05-accounts-sync-dashboard.md`（v1.5–v1.6 账号/同步/看板）
 - 汇报材料：`docs/ppt/`

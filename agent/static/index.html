@@ -6,7 +6,7 @@
   <title>健康管理智能体 · WeightMate AI</title>
   <meta name="description" content="WeightMate AI 健康管理智能体：会调用工具记录饮食、体重与运动，检索营养与中医养生知识，支持语音对话、食物照片识别和运动视频分析。" />
   <meta name="theme-color" content="#16a34a" />
-  <link rel="stylesheet" href="static/style.css?v=20261217f" />
+  <link rel="stylesheet" href="static/style.css?v=20261217g" />
 </head>
 <body>
   <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
@@ -81,6 +81,16 @@
     </symbol>
     <symbol id="i-x" viewBox="0 0 24 24">
       <path d="M6 6l12 12M18 6 6 18" />
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h3M11 12h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+      <circle cx="7" cy="12" r="2" />
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
     </symbol>
   </svg>
 
@@ -226,6 +236,19 @@
     </section>
 
     <aside class="side-panel">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <svg class="ico-sm"><use href="#i-clock" /></svg>
+            <h2>最近会话</h2>
+          </div>
+          <button id="btn-refresh-sessions" class="link-btn" type="button">刷新</button>
+        </div>
+        <ul id="session-list" class="session-list">
+          <li class="empty">登录后查看会话</li>
+        </ul>
+      </div>
+
       <div class="card summary-card">
         <div class="card-head">
           <div class="card-title">
@@ -307,6 +330,85 @@
   </main>
   </div>
 
+  <!-- ========================================================= dashboard -->
+  <section class="dashboard-section" id="dashboard">
+    <div class="container">
+      <div class="section-bar">
+        <div class="section-bar-title">
+          <span class="eyebrow">数据看板</span>
+          <h2>今日目标与近期趋势</h2>
+        </div>
+        <div class="section-actions">
+          <button id="btn-profile-edit" class="btn-outline" type="button">
+            <svg class="ico-xs"><use href="#i-sliders" /></svg>
+            <span>编辑档案与目标</span>
+          </button>
+          <button id="btn-export" class="btn-outline" type="button">
+            <svg class="ico-xs"><use href="#i-download" /></svg>
+            <span>导出 CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <article class="dash-card dash-goal">
+          <div class="dash-head">
+            <h3>今日能量目标</h3>
+            <span class="dash-sub" id="dash-goal-sub">–</span>
+          </div>
+          <div id="dash-energy"><p class="dash-empty">登录后查看看板。</p></div>
+          <div class="dash-rows" id="dash-rows"></div>
+        </article>
+
+        <article class="dash-card">
+          <div class="dash-head">
+            <h3>体重趋势</h3>
+            <span class="dash-sub" id="dash-weight-sub">近 30 天</span>
+          </div>
+          <div id="weight-chart" class="chart-box"><p class="dash-empty">登录后查看体重曲线。</p></div>
+        </article>
+
+        <article class="dash-card">
+          <div class="dash-head">
+            <h3>近 7 日热量</h3>
+            <span class="dash-sub" id="dash-kcal-sub">–</span>
+          </div>
+          <div id="kcal-chart" class="chart-box"><p class="dash-empty">登录后查看每日热量。</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= knowledge -->
+  <section class="kb-section" id="knowledge">
+    <div class="container">
+      <div class="section-bar">
+        <div class="section-bar-title">
+          <span class="eyebrow">知识库</span>
+          <h2>搜一搜养生与营养知识</h2>
+        </div>
+      </div>
+      <div class="kb-search">
+        <div class="input-row">
+          <input id="kb-q" type="text" placeholder="例如：寒湿体质适合练什么 / 减脂期蛋白质吃多少 / 八段锦动作要点" autocomplete="off" />
+          <button id="kb-search-btn" class="send-btn" type="button">
+            <span>检索</span>
+            <svg class="ico-xs"><use href="#i-search" /></svg>
+          </button>
+        </div>
+        <div class="chips kb-chips">
+          <button class="chip kb-chip" type="button" data-q="寒湿体质适合练什么功法">寒湿体质与功法</button>
+          <button class="chip kb-chip" type="button" data-q="减脂期每天蛋白质吃多少">蛋白质摄入</button>
+          <button class="chip kb-chip" type="button" data-q="八段锦动作要点">八段锦要点</button>
+          <button class="chip kb-chip" type="button" data-q="晚上睡不够会影响减肥吗">睡眠与减脂</button>
+        </div>
+      </div>
+      <div id="kb-results" class="kb-results">
+        <p class="kb-empty">输入问题或点标签，检索本地知识库（TF-IDF，回答与聊天引用同一份知识点）。</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ========================================================== features -->
   <section class="features" id="features">
     <div class="container">
@@ -382,6 +484,46 @@
     </div>
   </footer>
 
+  <!-- ========================================================= profile modal -->
+  <div id="profile-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+      <button class="modal-close" id="profile-close" type="button" aria-label="关闭">
+        <svg class="ico"><use href="#i-x" /></svg>
+      </button>
+      <div class="modal-brand">
+        <span class="logo"><svg class="ico"><use href="#i-leaf" /></svg></span>
+        <span class="brand-word">WeightMate <em>AI</em></span>
+      </div>
+      <h2 id="profile-title">档案与目标</h2>
+      <p class="modal-sub">填好基础信息后，看板会按 Mifflin-St Jeor 公式计算每日热量与蛋白目标；保存后会同步到你的手机 App。</p>
+      <form id="profile-form" novalidate>
+        <div class="pf-grid">
+          <label class="pf-field"><span>性别</span>
+            <select id="pf-sex"><option value="">未设置</option><option value="male">男</option><option value="female">女</option></select>
+          </label>
+          <label class="pf-field"><span>年龄</span><input id="pf-age" type="number" min="10" max="120" placeholder="如 30" inputmode="numeric" /></label>
+          <label class="pf-field"><span>身高（cm）</span><input id="pf-height" type="number" min="100" max="250" step="0.1" placeholder="如 175" inputmode="decimal" /></label>
+          <label class="pf-field"><span>日常活动量</span>
+            <select id="pf-activity">
+              <option value="sedentary">久坐（办公室）</option>
+              <option value="light" selected>轻度（久坐 + 少量走动）</option>
+              <option value="moderate">中等（每周运动 3–5 次）</option>
+              <option value="active">活跃（高强度训练）</option>
+              <option value="very_active">非常活跃（体力工作 + 训练）</option>
+            </select>
+          </label>
+          <label class="pf-field"><span>目标类型</span>
+            <select id="pf-goal"><option value="lose" selected>减脂</option><option value="maintain">保持</option><option value="gain">增重</option></select>
+          </label>
+          <label class="pf-field"><span>目标体重（kg）</span><input id="pf-target" type="number" min="20" max="400" step="0.1" placeholder="如 65" inputmode="decimal" /></label>
+          <label class="pf-field"><span>每周变化（kg）</span><input id="pf-rate" type="number" min="0" max="1.5" step="0.1" placeholder="如 0.5" inputmode="decimal" /></label>
+        </div>
+        <p class="auth-error" id="profile-error" hidden></p>
+        <button type="submit" class="auth-submit" id="profile-submit">保存并更新看板</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ========================================================== auth modal -->
   <div id="auth-modal" class="modal-backdrop" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
@@ -423,6 +565,6 @@
     </div>
   </div>
 
-  <script src="static/app.js?v=20261217f"></script>
+  <script src="static/app.js?v=20261217g"></script>
 </body>
 </html>

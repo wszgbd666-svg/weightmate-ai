@@ -273,15 +273,16 @@
       } else if (evt.type === 'citation') {
         setBubbleCitation(bubble, evt);
       } else if (evt.type === 'delta') {
-        bubble.text.classList.remove('typing');
+        bubble.text.classList.remove('typing', 'rich');
         replyText += evt.text || '';
         bubble.text.textContent = replyText;
         scrollToBottom();
       } else if (evt.type === 'done') {
         finished = true;
-        bubble.text.classList.remove('typing');
-        bubble.text.textContent = replyText || evt.reply || '（无回复）';
-        replyText = evt.reply || replyText;
+        replyText = evt.reply || replyText || '（无回复）';
+        renderBotReply(bubble, replyText);
+        addBubbleActions(bubble, replyText);
+        addFollowups(bubble);
         if (replyText) {
           history.push({ role: 'user', content: text });
           history.push({ role: 'assistant', content: replyText });
@@ -289,9 +290,11 @@
           speak(replyText);
         }
         release();
+        void loadSessions();
+        void loadDashboard();
       } else if (evt.type === 'error') {
         finished = true;
-        bubble.text.classList.remove('typing');
+        bubble.text.classList.remove('typing', 'rich');
         bubble.text.textContent = `出错了：${evt.message || '未知错误'}`;
         release();
       }
@@ -304,13 +307,13 @@
         await chatViaSse(text, handleEvent);
       }
       if (!finished) {
-        bubble.text.classList.remove('typing');
+        bubble.text.classList.remove('typing', 'rich');
         bubble.text.textContent = replyText || '连接中断，请重试';
         release();
       }
       if (replyText) await loadSummary();
     } catch (err) {
-      bubble.text.classList.remove('typing');
+      bubble.text.classList.remove('typing', 'rich');
       bubble.text.textContent = `请求失败：${err.message}`;
       release();
     }
@@ -703,6 +706,7 @@
           list.appendChild(li);
         });
       }
+      void loadDashboard();
     } catch (e) {
       $('nightly-text').textContent = `加载失败：${e.message}`;
     }
@@ -869,6 +873,369 @@
     }
   }
 
+  // ----------------------------------------------------------- rich helpers
+
+  function escHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function formatRich(text) {
+    return escHtml(text).split('\n').map((line) => {
+      let out = line;
+      if (/^#{1,3}\s+/.test(out)) out = `<strong>${out.replace(/^#{1,3}\s+/, '')}</strong>`;
+      else if (/^\s*[-*•]\s+/.test(out)) out = `<span class="md-li">• ${out.replace(/^\s*[-*•]\s+/, '')}</span>`;
+      return out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    }).join('<br>');
+  }
+
+  function renderBotReply(bubble, text) {
+    bubble.text.classList.remove('typing');
+    bubble.text.classList.add('rich');
+    bubble.text.innerHTML = formatRich(text || '（无回复）');
+  }
+
+  function addBubbleActions(bubble, rawText) {
+    if (!bubble || !bubble.meta || !rawText) return;
+    const copy = el('button', 'meta-btn', '复制');
+    copy.type = 'button';
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(rawText);
+        copy.textContent = '已复制';
+        setTimeout(() => { copy.textContent = '复制'; }, 1200);
+      } catch (_) {
+        copy.textContent = '复制失败';
+      }
+    };
+    const again = el('button', 'meta-btn', '再次朗读');
+    again.type = 'button';
+    again.onclick = () => speak(rawText);
+    bubble.meta.appendChild(copy);
+    bubble.meta.appendChild(again);
+  }
+
+  function addFollowups(bubble) {
+    const old = bubble.div.querySelector('.followups');
+    if (old) old.remove();
+    const wrap = el('div', 'followups');
+    ['帮我分析今天的热量', '推荐一顿清淡的高蛋白晚餐', '我最近 30 天体重趋势怎么样'].forEach((q) => {
+      const btn = el('button', 'chip followup-chip', q);
+      btn.type = 'button';
+      btn.onclick = () => { if (!busy && token) void sendMessage(q); };
+      wrap.appendChild(btn);
+    });
+    bubble.div.appendChild(wrap);
+  }
+
+  // -------------------------------------------------------------- dashboard
+
+  const GOAL_LABEL = { lose: '减脂', maintain: '保持', gain: '增重' };
+
+  function renderDashboard(data) {
+    const today = data.today || {};
+    const targets = data.targets;
+    const wg = data.weight_goal;
+    const energy = $('dash-energy');
+    const rows = $('dash-rows');
+    const sub = $('dash-goal-sub');
+    if (sub) sub.textContent = wg && GOAL_LABEL[wg.goal_type] ? `目标：${GOAL_LABEL[wg.goal_type]}` : '目标未设置';
+    if (!targets) {
+      if (energy) energy.innerHTML = '<p class="dash-empty">完善「档案与目标」（性别、年龄、身高）后，这里会显示你的每日热量与蛋白质目标。</p>';
+      if (rows) rows.innerHTML = '';
+    } else {
+      const eaten = Math.round(Number(today.kcal) || 0);
+      const intake = targets.intake_kcal;
+      const pct = Math.max(0, Math.min(100, intake > 0 ? Math.round((eaten / intake) * 100) : 0));
+      const over = eaten > intake;
+      if (energy) {
+        energy.innerHTML = `
+          <div class="energy-big"><strong>${eaten}</strong><span>/ ${intake} 千卡 · ${pct}%</span></div>
+          <div class="progress-track"><div class="progress-fill ${over ? 'over' : ''}" style="width:${pct}%"></div></div>
+          <p class="dash-note">${over ? `已超出约 ${eaten - intake} 千卡` : `还可摄入约 ${intake - eaten} 千卡`} · BMR ${targets.bmr_kcal} · TDEE ${targets.tdee_kcal}</p>`;
+      }
+      const protein = Math.round(Number(today.protein_g) || 0);
+      const ppct = Math.min(100, Math.round((protein / Math.max(1, targets.protein_g)) * 100));
+      const steps = Math.round(Number(today.steps) || 0);
+      const spct = Math.min(100, Math.round((steps / 8000) * 100));
+      let wHtml = '';
+      if (wg) {
+        const cur = wg.latest_weight_kg == null ? '–' : `${wg.latest_weight_kg}`;
+        const extra = wg.progress_pct == null ? `目标 ${wg.target_weight_kg} kg` : `已完成 ${wg.progress_pct}%`;
+        wHtml = `<div><div class="dash-row-head"><span>体重目标</span><b>${cur} / ${wg.target_weight_kg} kg</b></div><div class="mini-track"><div class="mini-fill weight" style="width:${wg.progress_pct ?? 0}%"></div></div><div class="dash-note" style="margin-top:3px">${extra}</div></div>`;
+      }
+      if (rows) {
+        rows.innerHTML = `
+          <div><div class="dash-row-head"><span>蛋白质</span><b>${protein} / ${targets.protein_g} g</b></div><div class="mini-track"><div class="mini-fill protein" style="width:${ppct}%"></div></div></div>
+          <div><div class="dash-row-head"><span>今日步数（手机同步）</span><b>${steps.toLocaleString()} 步</b></div><div class="mini-track"><div class="mini-fill" style="width:${spct}%"></div></div></div>
+          ${wHtml}`;
+      }
+    }
+    renderWeightChart((data.series && data.series.weight) || []);
+    renderKcalChart((data.series && data.series.days) || [], targets ? targets.intake_kcal : null);
+  }
+
+  function renderWeightChart(points) {
+    const box = $('weight-chart');
+    if (!box) return;
+    if (!points.length) {
+      box.innerHTML = '<p class="dash-empty">还没有体重记录。点右侧「记录体重」或在聊天里说「体重 70.5kg」。</p>';
+      return;
+    }
+    const w = 360, h = 168, pl = 36, pr = 14, pt = 16, pb = 24;
+    const kgs = points.map((p) => Number(p.kg)).filter((n) => Number.isFinite(n));
+    let min = Math.min(...kgs), max = Math.max(...kgs);
+    if (max - min < 1) { max += 0.5; min -= 0.5; }
+    const padV = (max - min) * 0.12;
+    max += padV; min -= padV;
+    const x = (i) => (points.length === 1 ? pl + (w - pl - pr) / 2 : pl + (i * (w - pl - pr)) / (points.length - 1));
+    const y = (kg) => pt + ((max - kg) * (h - pt - pb)) / (max - min);
+    const coords = points.map((p, i) => [x(i), y(Number(p.kg))]);
+    const line = coords.map(([cx, cy], i) => `${i ? 'L' : 'M'}${cx.toFixed(1)} ${cy.toFixed(1)}`).join(' ');
+    const area = `${line} L${coords[coords.length - 1][0].toFixed(1)} ${h - pb} L${coords[0][0].toFixed(1)} ${h - pb} Z`;
+    let grid = '';
+    for (let g = 0; g < 4; g += 1) {
+      const gy = pt + ((h - pt - pb) * g) / 3;
+      const val = max - ((max - min) * g) / 3;
+      grid += `<line class="chart-grid" x1="${pl}" y1="${gy.toFixed(1)}" x2="${w - pr}" y2="${gy.toFixed(1)}"/><text class="chart-axis" x="${pl - 5}" y="${(gy + 3).toFixed(1)}" text-anchor="end">${val.toFixed(1)}</text>`;
+    }
+    const dots = coords.map(([cx, cy], i) => `<circle class="chart-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3"><title>${escHtml(points[i].day)} · ${escHtml(points[i].kg)} kg</title></circle>`);
+    const last = coords[coords.length - 1];
+    const firstDay = String(points[0].day || '').slice(5);
+    const lastDay = String(points[points.length - 1].day || '').slice(5);
+    box.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="体重趋势">
+      ${grid}
+      <path class="chart-area" d="${area}"/>
+      <path class="chart-line" d="${line}"/>
+      ${dots.join('')}
+      <text class="chart-label" x="${Math.min(w - 30, last[0]).toFixed(1)}" y="${Math.max(11, last[1] - 8).toFixed(1)}" text-anchor="middle">${escHtml(points[points.length - 1].kg)}</text>
+      <text class="chart-axis" x="${pl}" y="${h - 7}">${escHtml(firstDay)}</text>
+      <text class="chart-axis" x="${w - pr}" y="${h - 7}" text-anchor="end">${escHtml(lastDay)}</text>
+    </svg>`;
+  }
+
+  function renderKcalChart(days, target) {
+    const box = $('kcal-chart');
+    const sub = $('dash-kcal-sub');
+    if (!box) return;
+    if (sub) sub.textContent = target ? `虚线：目标 ${target} 千卡` : '近 7 天';
+    const w = 360, h = 168, pl = 30, pr = 10, pt = 18, pb = 24;
+    const maxVal = Math.max(100, target || 0, ...days.map((d) => Number(d.kcal) || 0));
+    const innerW = w - pl - pr, innerH = h - pt - pb;
+    const step = innerW / 7;
+    const bw = step * 0.56;
+    let bars = '';
+    days.forEach((d, i) => {
+      const val = Number(d.kcal) || 0;
+      const bh = Math.max(val > 0 ? 3 : 0, (val / maxVal) * innerH);
+      const bx = pl + i * step + (step - bw) / 2;
+      const by = pt + innerH - bh;
+      const over = target && val > target;
+      bars += `<rect class="bar-rect ${over ? 'over' : ''} ${val <= 0 ? 'bar-empty' : ''}" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4"><title>${escHtml(d.day)} · ${val} 千卡${d.steps ? ` · ${d.steps} 步` : ''}</title></rect>`;
+      bars += `<text class="bar-value" x="${(bx + bw / 2).toFixed(1)}" y="${Math.max(10, by - 4).toFixed(1)}">${val > 0 ? Math.round(val) : ''}</text>`;
+      bars += `<text class="bar-label" x="${(bx + bw / 2).toFixed(1)}" y="${h - 8}">${escHtml(String(d.label || d.day || '').slice(0, 5))}</text>`;
+    });
+    const ty = target ? pt + innerH - (Math.min(target, maxVal) / maxVal) * innerH : 0;
+    const targetLine = target ? `<line class="target-line" x1="${pl}" y1="${ty.toFixed(1)}" x2="${w - pr}" y2="${ty.toFixed(1)}"/>` : '';
+    const baseline = `<line class="chart-grid" x1="${pl}" y1="${pt + innerH}" x2="${w - pr}" y2="${pt + innerH}"/>`;
+    box.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="近 7 日热量">${baseline}${bars}${targetLine}</svg>`;
+  }
+
+  async function loadDashboard() {
+    if (!token) return;
+    try {
+      const resp = await api('api/dashboard');
+      renderDashboard(await resp.json());
+    } catch (e) {
+      const box = $('dash-energy');
+      if (box) box.innerHTML = `<p class="dash-empty">看板加载失败：${escHtml(e.message)}</p>`;
+    }
+  }
+
+  // ---------------------------------------------------------------- sessions
+
+  async function loadSessions() {
+    const list = $('session-list');
+    if (!list) return;
+    if (!token) {
+      list.innerHTML = '<li class="empty">登录后查看会话</li>';
+      return;
+    }
+    try {
+      const data = await (await api('api/chat/sessions')).json();
+      const rows = data.sessions || [];
+      list.innerHTML = '';
+      if (!rows.length) {
+        list.appendChild(el('li', 'empty', '还没有会话，在下方开始聊天吧'));
+        return;
+      }
+      rows.forEach((s) => {
+        const li = el('li', 'session-item' + (s.session_id === sessionId ? ' active' : ''));
+        const main = el('div', 'session-main');
+        main.appendChild(el('span', 'session-preview', s.preview || '（空会话）'));
+        main.appendChild(el('span', 'session-sub', `${s.count} 条 · ${s.session_id === sessionId ? '当前会话' : '点击切换'}`));
+        main.onclick = () => void switchSession(s.session_id);
+        const del = el('button', 'meal-del');
+        del.type = 'button';
+        del.title = '删除这个会话';
+        del.setAttribute('aria-label', '删除这个会话');
+        del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+        del.onclick = (e) => { e.stopPropagation(); void deleteSession(s.session_id); };
+        li.appendChild(main);
+        li.appendChild(del);
+        list.appendChild(li);
+      });
+    } catch (e) {
+      list.innerHTML = `<li class="empty">会话加载失败：${escHtml(e.message)}</li>`;
+    }
+  }
+
+  async function switchSession(id) {
+    if (!id || id === sessionId || busy) return;
+    stopSpeaking();
+    sessionId = id;
+    try { localStorage.setItem('wm.agent.session.v1', sessionId); } catch (_) { /* ignore */ }
+    history.length = 0;
+    els.messages.innerHTML = '';
+    await restoreHistory();
+    els.hint.textContent = '已切换到历史会话。';
+    await loadSessions();
+  }
+
+  async function deleteSession(id) {
+    if (!id) return;
+    try {
+      await api(`api/chat/history?session_id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (id === sessionId) {
+        await startNewSession();
+      }
+      await loadSessions();
+    } catch (e) {
+      els.hint.textContent = `删除会话失败：${e.message}`;
+    }
+  }
+
+  // ---------------------------------------------------------- profile modal
+
+  function openProfileModal() {
+    if (!token) { openAuth('login', '请先登录后编辑档案与目标。'); return; }
+    const modal = $('profile-modal');
+    if (!modal) return;
+    modal.hidden = false;
+    $('profile-error').hidden = true;
+    void (async () => {
+      try {
+        const data = await (await api('api/profile')).json();
+        $('pf-sex').value = data.sex || '';
+        $('pf-age').value = data.age ?? '';
+        $('pf-height').value = data.height_cm ?? '';
+        $('pf-activity').value = data.activity_level || 'light';
+        $('pf-goal').value = data.goal_type || 'lose';
+        $('pf-target').value = data.target_weight_kg ?? '';
+        $('pf-rate').value = data.weekly_rate_kg ?? '';
+      } catch (_) { /* keep blank */ }
+      setTimeout(() => { try { $('pf-age').focus(); } catch (_) { /* ignore */ } }, 30);
+    })();
+  }
+
+  function closeProfileModal() {
+    const modal = $('profile-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function submitProfile() {
+    const err = $('profile-error');
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    err.hidden = true;
+    const payload = {};
+    const sex = $('pf-sex').value;
+    if (sex) payload.sex = sex;
+    const ageRaw = $('pf-age').value.trim();
+    if (ageRaw !== '') {
+      const n = Number(ageRaw);
+      if (!Number.isFinite(n) || n < 10 || n > 120) return fail('年龄需在 10–120 之间。');
+      payload.age = Math.round(n);
+    }
+    const heightRaw = $('pf-height').value.trim();
+    if (heightRaw !== '') {
+      const n = Number(heightRaw);
+      if (!Number.isFinite(n) || n < 100 || n > 250) return fail('身高需在 100–250 cm 之间。');
+      payload.height_cm = n;
+    }
+    const activity = $('pf-activity').value;
+    if (activity) payload.activity_level = activity;
+    const goal = $('pf-goal').value;
+    if (goal) payload.goal_type = goal;
+    const targetRaw = $('pf-target').value.trim();
+    if (targetRaw !== '') {
+      const n = Number(targetRaw);
+      if (!Number.isFinite(n) || n < 20 || n > 400) return fail('目标体重需在 20–400 kg 之间。');
+      payload.target_weight_kg = n;
+    }
+    const rateRaw = $('pf-rate').value.trim();
+    if (rateRaw !== '') {
+      const n = Number(rateRaw);
+      if (!Number.isFinite(n) || n < 0 || n > 1.5) return fail('每周变化需在 0–1.5 kg 之间。');
+      payload.weekly_rate_kg = n;
+    }
+    const btn = $('profile-submit');
+    btn.disabled = true;
+    try {
+      await api('api/profile', { method: 'PUT', json: payload });
+      closeProfileModal();
+      els.hint.textContent = '档案与目标已保存，看板已更新，手机同步后也会生效。';
+      await loadDashboard();
+      void loadSummary();
+    } catch (e) {
+      fail(`保存失败：${e.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // --------------------------------------------------------- export & KB
+
+  async function exportCsv() {
+    if (!token) { openAuth('login', '请先登录后导出数据。'); return; }
+    try {
+      const resp = await api('api/export.csv');
+      const blob = await resp.blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = `weightmate-${new Date().toLocaleDateString('sv-SE')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+      els.hint.textContent = '已导出 CSV（含饮食、体重、运动与每日步数）。';
+    } catch (e) {
+      els.hint.textContent = `导出失败：${e.message}`;
+    }
+  }
+
+  async function searchKb() {
+    if (!token) { openAuth('login', '请先登录后检索知识库。'); return; }
+    const q = $('kb-q').value.trim();
+    if (!q) return;
+    const box = $('kb-results');
+    box.innerHTML = '<p class="kb-empty">检索中…</p>';
+    try {
+      const resp = await api(`api/knowledge/search?q=${encodeURIComponent(q)}&k=4`);
+      const data = await resp.json();
+      const hits = data.hits || data.results || [];
+      if (!hits.length) {
+        box.innerHTML = '<p class="kb-empty">没有找到相关条目，换个说法试试。</p>';
+        return;
+      }
+      box.innerHTML = hits.map((h) => `<article class="kb-hit">
+          <div class="kb-hit-head"><strong>${escHtml(h.title || h.source || '知识条目')}</strong><span>${escHtml(h.source || '')} · 相关度 ${Number(h.score || 0).toFixed(2)}</span></div>
+          <p>${escHtml(h.snippet || h.content || '')}</p>
+        </article>`).join('');
+    } catch (e) {
+      box.innerHTML = `<p class="kb-empty">检索失败：${escHtml(e.message)}</p>`;
+    }
+  }
+
   // ------------------------------------------------------------------ wiring
 
   function renderGreeting() {
@@ -892,8 +1259,8 @@
           addUserBubble(m.content);
         } else {
           const bubble = addBotBubble();
-          bubble.text.classList.remove('typing');
-          bubble.text.textContent = m.content;
+          renderBotReply(bubble, m.content);
+          addBubbleActions(bubble, m.content);
         }
         history.push({ role: m.role, content: m.content });
       });
@@ -914,6 +1281,7 @@
     stopSpeaking();
     renderGreeting();
     els.hint.textContent = '已开始新会话。';
+    void loadSessions();
   }
 
   // ------------------------------------------------------------- accounts
@@ -1023,6 +1391,22 @@
       const node = $(id);
       if (node) node.textContent = '–';
     });
+    const sessionList = $('session-list');
+    if (sessionList) sessionList.innerHTML = '<li class="empty">登录后查看会话</li>';
+    const dashEnergy = $('dash-energy');
+    if (dashEnergy) dashEnergy.innerHTML = '<p class="dash-empty">登录后查看看板。</p>';
+    const dashRows = $('dash-rows');
+    if (dashRows) dashRows.innerHTML = '';
+    const weightChart = $('weight-chart');
+    if (weightChart) weightChart.innerHTML = '<p class="dash-empty">登录后查看体重曲线。</p>';
+    const kcalChart = $('kcal-chart');
+    if (kcalChart) kcalChart.innerHTML = '<p class="dash-empty">登录后查看每日热量。</p>';
+    const goalSub = $('dash-goal-sub');
+    if (goalSub) goalSub.textContent = '–';
+    const kcalSub = $('dash-kcal-sub');
+    if (kcalSub) kcalSub.textContent = '–';
+    const kbResults = $('kb-results');
+    if (kbResults) kbResults.innerHTML = '<p class="kb-empty">登录后可检索知识库。</p>';
   }
 
   async function applyAuth(data) {
@@ -1044,6 +1428,8 @@
     await restoreHistory();
     await loadSummary();
     await loadReports();
+    await loadSessions();
+    void loadDashboard();
     els.hint.textContent = currentUser.isDemo
       ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
       : `已登录：${currentUser.displayName || currentUser.username}。数据保存在你的账号里，手机 App 登录同一账号即可同步。`;
@@ -1196,6 +1582,8 @@
           await restoreHistory();
           await loadSummary();
           await loadReports();
+          await loadSessions();
+          void loadDashboard();
           els.hint.textContent = currentUser.isDemo
             ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
             : `已登录：${currentUser.displayName || currentUser.username}。`;
@@ -1218,7 +1606,7 @@
   $('tab-register').addEventListener('click', () => setAuthMode('register'));
   $('auth-form').addEventListener('submit', (e) => { e.preventDefault(); void submitAuth(); });
   $('auth-guest').addEventListener('click', () => void enterGuest());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAuth(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAuth(); closeProfileModal(); } });
 
   // quick forms in the sidebar
   $('btn-add-meal').addEventListener('click', () => {
@@ -1271,6 +1659,23 @@
   $('btn-gen-report').addEventListener('click', () => void generateTodayReport());
   $('btn-reports').addEventListener('click', () => void loadReports());
   $('btn-new-session').addEventListener('click', () => void startNewSession());
+
+  // sessions / dashboard / knowledge / profile modal
+  $('btn-refresh-sessions').addEventListener('click', () => void loadSessions());
+  $('btn-profile-edit').addEventListener('click', openProfileModal);
+  $('profile-close').addEventListener('click', closeProfileModal);
+  $('profile-modal').addEventListener('click', (e) => { if (e.target.id === 'profile-modal') closeProfileModal(); });
+  $('profile-form').addEventListener('submit', (e) => { e.preventDefault(); void submitProfile(); });
+  $('btn-export').addEventListener('click', () => void exportCsv());
+  $('kb-search-btn').addEventListener('click', () => void searchKb());
+  $('kb-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void searchKb(); } });
+  $('knowledge').addEventListener('click', (e) => {
+    const chip = e.target.closest('.kb-chip');
+    if (chip && chip.dataset.q) {
+      $('kb-q').value = chip.dataset.q;
+      void searchKb();
+    }
+  });
 
   void init();
 })();
