@@ -28,7 +28,7 @@ def resolve_session_id(session_id: str | None) -> str:
     return value or "default"
 
 
-def load_history(session: Session, user_id: int, session_id: str, limit: int = HISTORY_LIMIT) -> list[dict[str, str]]:
+def load_history(session: Session, user_id: int, session_id: str, limit: int = HISTORY_LIMIT) -> list[dict[str, Any]]:
     rows = list(
         session.exec(
             select(ChatLog)
@@ -39,7 +39,7 @@ def load_history(session: Session, user_id: int, session_id: str, limit: int = H
     )
     rows.reverse()
     return [
-        {"role": row.role, "content": str(row.content)[:MAX_CONTENT_CHARS]}
+        {"id": row.id, "role": row.role, "content": str(row.content)[:MAX_CONTENT_CHARS]}
         for row in rows
         if row.role in ("user", "assistant") and row.content
     ]
@@ -139,11 +139,16 @@ def save_turn(
     session_id: str,
     user_message: str,
     assistant_message: str,
-) -> None:
-    session.add(ChatLog(user_id=user_id, session_id=session_id, role="user", content=user_message[:MAX_CONTENT_CHARS]))
-    session.add(
-        ChatLog(user_id=user_id, session_id=session_id, role="assistant", content=assistant_message[:8000])
+) -> tuple[int | None, int | None]:
+    """Persists the turn and returns (user_log_id, assistant_log_id)."""
+    user_log = ChatLog(
+        user_id=user_id, session_id=session_id, role="user", content=user_message[:MAX_CONTENT_CHARS]
     )
+    assistant_log = ChatLog(
+        user_id=user_id, session_id=session_id, role="assistant", content=assistant_message[:8000]
+    )
+    session.add(user_log)
+    session.add(assistant_log)
     row = session.exec(
         select(ChatSession).where(ChatSession.user_id == user_id, ChatSession.session_id == session_id)
     ).first()
@@ -153,6 +158,32 @@ def save_turn(
     row.updated_at = now()
     session.add(row)
     session.commit()
+    return user_log.id, assistant_log.id
+
+
+def delete_message(session: Session, user_id: int, message_id: int) -> bool:
+    """Deletes one chat message owned by the user. Returns False when it does not exist."""
+    row = session.get(ChatLog, message_id)
+    if row is None or row.user_id != user_id:
+        return False
+    session_id = row.session_id
+    session.delete(row)
+    session.commit()
+    remaining = session.exec(
+        select(ChatLog.id).where(ChatLog.user_id == user_id, ChatLog.session_id == session_id).limit(1)
+    ).first()
+    chat_session = session.exec(
+        select(ChatSession).where(ChatSession.user_id == user_id, ChatSession.session_id == session_id)
+    ).first()
+    if remaining is None:
+        if chat_session is not None:
+            session.delete(chat_session)
+            session.commit()
+    elif chat_session is not None:
+        chat_session.updated_at = now()
+        session.add(chat_session)
+        session.commit()
+    return True
 
 
 def clear_session(session: Session, user_id: int, session_id: str) -> int:

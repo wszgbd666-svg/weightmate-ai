@@ -28,7 +28,7 @@ from .analysis import build_daily_report, report_row_to_dict, save_daily_report
 from .config import AGENT_DIR, settings
 from .db import engine, get_or_create_user, get_session, init_db
 from .llm import is_configured as llm_configured
-from .memory import clear_session, load_history, resolve_session_id
+from .memory import clear_session, delete_message, load_history, resolve_session_id
 from .models import (
     AsrResult,
     ChatLog,
@@ -446,6 +446,18 @@ async def delete_chat_history(
 ) -> dict:
     sid = resolve_session_id(session_id)
     return {"ok": True, "session_id": sid, "deleted": clear_session(session, user.id, sid)}
+
+
+@app.delete("/api/chat/message/{message_id}")
+async def delete_chat_message(
+    message_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Deletes one message (user or assistant) from the user's chat history."""
+    if not delete_message(session, user.id, message_id):
+        raise HTTPException(status_code=404, detail="消息不存在或已删除")
+    return {"ok": True, "id": message_id}
 
 
 @app.websocket("/ws/chat")

@@ -254,7 +254,7 @@
     els.send.disabled = true;
     els.input.value = '';
 
-    addUserBubble(text);
+    const userEl = addUserBubble(text);
     const bubble = addBotBubble();
     let replyText = '';
     let finished = false;
@@ -284,8 +284,13 @@
         addBubbleActions(bubble, replyText);
         addFollowups(bubble);
         if (replyText) {
-          history.push({ role: 'user', content: text });
-          history.push({ role: 'assistant', content: replyText });
+          const userEntry = { role: 'user', content: text };
+          const botEntry = { role: 'assistant', content: replyText };
+          userEl.__entry = userEntry;
+          userEl.__serverId = evt.user_message_id ?? null;
+          bubble.div.__entry = botEntry;
+          bubble.div.__serverId = evt.assistant_message_id ?? null;
+          history.push(userEntry, botEntry);
           if (history.length > 16) history.splice(0, history.length - 16);
           speak(replyText);
         }
@@ -927,6 +932,120 @@
     bubble.div.appendChild(wrap);
   }
 
+  // ------------------------------------------------- message delete (web)
+  let msgMenu = null;
+  let msgMenuTarget = null;
+  let touchTimer = 0;
+  let touchStart = null;
+
+  function hideMsgMenu() {
+    if (msgMenu) msgMenu.hidden = true;
+    msgMenuTarget = null;
+  }
+
+  function ensureMsgMenu() {
+    if (msgMenu) return msgMenu;
+    msgMenu = el('div', 'ctx-menu');
+    msgMenu.id = 'msg-menu';
+    msgMenu.hidden = true;
+    const del = el('button', 'ctx-item', '删除这条对话');
+    del.type = 'button';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      const target = msgMenuTarget;
+      hideMsgMenu();
+      if (target) void deleteBubble(target);
+    };
+    msgMenu.appendChild(del);
+    document.body.appendChild(msgMenu);
+    document.addEventListener('pointerdown', (e) => {
+      if (msgMenu && !msgMenu.hidden && !msgMenu.contains(e.target)) hideMsgMenu();
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideMsgMenu();
+    });
+    window.addEventListener('resize', hideMsgMenu);
+    document.addEventListener('scroll', hideMsgMenu, true);
+    return msgMenu;
+  }
+
+  function openMsgMenu(target, x, y) {
+    const menu = ensureMsgMenu();
+    msgMenuTarget = target;
+    menu.hidden = false;
+    const pad = 8;
+    const w = menu.offsetWidth || 150;
+    const h = menu.offsetHeight || 40;
+    menu.style.left = `${Math.max(pad, Math.min(x, window.innerWidth - w - pad))}px`;
+    menu.style.top = `${Math.max(pad, Math.min(y, window.innerHeight - h - pad))}px`;
+  }
+
+  async function deleteBubble(target) {
+    const entry = target.__entry || null;
+    const serverId = target.__serverId || null;
+    const preview = ((entry && entry.content) || target.textContent || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+    const question = `删除这条对话？\n\n${preview}${preview.length >= 60 ? '…' : ''}\n\n删除后无法恢复。`;
+    if (!window.confirm(question)) return;
+    if (serverId) {
+      try {
+        await api(`api/chat/message/${encodeURIComponent(String(serverId))}`, { method: 'DELETE' });
+      } catch (err) {
+        const msg = err && err.message ? String(err.message) : '';
+        const gone = msg.includes('404') || msg.includes('不存在');
+        if (!gone) {
+          els.hint.textContent = `删除失败：${msg || '请稍后重试'}`;
+          return;
+        }
+      }
+    }
+    target.remove();
+    if (entry) {
+      const idx = history.indexOf(entry);
+      if (idx >= 0) history.splice(idx, 1);
+    }
+    els.hint.textContent = '已删除这条对话。';
+    void loadSessions();
+  }
+
+  function setupMessageDelete() {
+    els.messages.addEventListener('contextmenu', (e) => {
+      const target = e.target && e.target.closest ? e.target.closest('.msg') : null;
+      if (!target || !els.messages.contains(target)) return;
+      if (target.classList.contains('greeting')) return;
+      e.preventDefault();
+      openMsgMenu(target, e.clientX, e.clientY);
+    });
+    els.messages.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      const target = e.target && e.target.closest ? e.target.closest('.msg') : null;
+      if (!target || target.classList.contains('greeting')) return;
+      touchStart = { x: e.clientX, y: e.clientY, target };
+      clearTimeout(touchTimer);
+      touchTimer = window.setTimeout(() => {
+        touchTimer = 0;
+        openMsgMenu(target, touchStart.x, touchStart.y);
+      }, 550);
+    });
+    els.messages.addEventListener('pointermove', (e) => {
+      if (!touchTimer || !touchStart) return;
+      if (Math.abs(e.clientX - touchStart.x) > 10 || Math.abs(e.clientY - touchStart.y) > 10) {
+        clearTimeout(touchTimer);
+        touchTimer = 0;
+      }
+    });
+    ['pointerup', 'pointercancel'].forEach((type) => {
+      els.messages.addEventListener(type, () => {
+        if (touchTimer) {
+          clearTimeout(touchTimer);
+          touchTimer = 0;
+        }
+      });
+    });
+  }
+
   // -------------------------------------------------------------- dashboard
 
   const GOAL_LABEL = { lose: '减脂', maintain: '保持', gain: '增重' };
@@ -1240,8 +1359,8 @@
 
   function renderGreeting() {
     const hello = document.createElement('div');
-    hello.className = 'msg bot';
-    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」，我会给出确认卡片，点「确认」后才写入记录；\n· 问我「最近一周体重降了吗」或「今天热量够不够」，我会查真实数据再回答；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点输入框旁的图片按钮上传食物照片（识别结果可修改）、点视频按钮上传练功视频做关键帧分析；\n· 点麦克风按钮用语音提问（识别后自动发送），开启「语音播报」后我会读给你听。</div>';
+    hello.className = 'msg bot greeting';
+    hello.innerHTML = '<div class="text">你好，我是 <b>WeightMate AI 健康管理智能体</b>。你可以：\n· 直接告诉我「午饭吃了什么」，我会给出确认卡片，点「确认」后才写入记录；\n· 问我「最近一周体重降了吗」或「今天热量够不够」，我会查真实数据再回答；\n· 问我体质和养生功法，我会检索知识库并给出参考来源；\n· 点输入框旁的图片按钮上传食物照片（识别结果可修改）、点视频按钮上传练功视频做关键帧分析；\n· 点麦克风按钮用语音提问（识别后自动发送），开启「语音播报」后我会读给你听；\n· 右键点击任意一条对话（触屏长按）可以删除它。</div>';
     els.messages.appendChild(hello);
   }
 
@@ -1255,14 +1374,19 @@
         return;
       }
       messages.forEach((m) => {
+        const entry = { role: m.role, content: m.content };
         if (m.role === 'user') {
-          addUserBubble(m.content);
+          const div = addUserBubble(m.content);
+          div.__entry = entry;
+          div.__serverId = m.id ?? null;
         } else {
           const bubble = addBotBubble();
           renderBotReply(bubble, m.content);
           addBubbleActions(bubble, m.content);
+          bubble.div.__entry = entry;
+          bubble.div.__serverId = m.id ?? null;
         }
-        history.push({ role: m.role, content: m.content });
+        history.push(entry);
       });
       if (history.length > 16) history.splice(0, history.length - 16);
     } catch (_) {
@@ -1554,6 +1678,7 @@
 
   async function init() {
     setupSpeechRecognition();
+    setupMessageDelete();
 
     try {
       const health = await fetch(url('api/health')).then((r) => r.json());

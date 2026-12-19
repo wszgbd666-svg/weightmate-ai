@@ -201,12 +201,14 @@ async def run_agent(
         reply = _fallback_reply(message)
         state = _new_state()
 
-    save_turn(session, user.id, sid, message, reply)
+    user_message_id, assistant_message_id = save_turn(session, user.id, sid, message, reply)
     return {
         "reply": reply,
         "tool_calls": state["trace"],
         "citations": state["citations"],
         "pending": state["pending"],
+        "user_message_id": user_message_id,
+        "assistant_message_id": assistant_message_id,
     }
 
 
@@ -244,9 +246,19 @@ async def run_agent_events(
         yield {"type": "delta", "text": fallback}
 
     reply = "".join(parts).strip() or _fallback_reply(message)
+    user_message_id: int | None = None
+    assistant_message_id: int | None = None
     try:
-        save_turn(session, user.id, sid, message, reply)
+        user_message_id, assistant_message_id = save_turn(session, user.id, sid, message, reply)
     except Exception:  # noqa: BLE001 - a logging failure must not lose the reply
         logger.exception("saving chat turn failed for user %s", user.id)
         session.rollback()
-    yield {"type": "done", "reply": reply, "tool_calls": state["trace"], "citations": state["citations"], "pending": state["pending"]}
+    yield {
+        "type": "done",
+        "reply": reply,
+        "tool_calls": state["trace"],
+        "citations": state["citations"],
+        "pending": state["pending"],
+        "user_message_id": user_message_id,
+        "assistant_message_id": assistant_message_id,
+    }

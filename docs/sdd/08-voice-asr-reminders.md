@@ -51,3 +51,14 @@
 - 语音转写依赖网络与方舟模型额度；离线不可用。每次录音上限 20 秒，上传上限 5MB。
 - 提醒送达仍受系统级限制（勿扰模式、应用被强行停止、部分国产 ROM 的「自启动/后台弹出界面」开关）；诊断区会区分「未触发」与「已触发但被拦截」。
 - 精确闹钟在 Android 12+ 默认未授权时降级为非精确闹钟，可能延迟数分钟。
+
+## 7. 增量（v1.5.3）：删除单条聊天记录（App 长按 / 网页右键）
+
+| 端 | 交互 | 实现 |
+| --- | --- | --- |
+| 网页 | 在任意一条聊天气泡上**右键**（触屏设备长按 550ms）→ 弹出菜单「删除这条对话」→ 浏览器确认框（含 60 字预览）→ 确认后删除 | `agent/static/app.js`：`setupMessageDelete / openMsgMenu / deleteBubble`，`#msg-menu` 固定定位菜单；引导语 `.msg.greeting` 不可删；`agent/static/style.css` 增加 `.ctx-menu/.ctx-item`；`index.html` 资源版本 `?v=20261219a` |
+| 网页（服务端） | 历史消息携带 `id`；`DELETE /api/chat/message/{id}` 仅删当前用户的一条消息，返回 `{ok, id}`，不存在/非本人 404 | `app/memory.py`：`load_history` 每条返回 `id`，`save_turn` 返回 `(user_log_id, assistant_log_id)`，新增 `delete_message`（删最后一条时同时清理 `chat_sessions` 行，否则刷新 `updated_at`）；`app/agent.py`：`run_agent` 与 `run_agent_events` 的 `done` 事件带上 `user_message_id / assistant_message_id`；`app/main.py`：新增路由 |
+| App（Android） | **长按**任意一条气泡（420ms）→ 系统确认框「删除这条对话？」（附 40 字预览）→ 删除并立即持久化到本地与云端 `ai_conversations` | `app/(tabs)/coach.tsx`：`messagesRef`、`deleteMessage`、`promptDeleteMessage`，气泡外层 `View` 改 `Pressable onLongPress`；顶部提示 `coach.deleteHint`；忙碌/录音/识别中禁止删除；`saveChatHistory(toPlain(next))` 同时更新本地与 Supabase |
+| 文案 | 中英文 | `coach.deleteHint / coach.deleteTitle / coach.deleteConfirm / coach.deleteAction` |
+
+测试：`tests/test_chat_delete.py`（历史含 id、删除一条后顺序不变、重复删 404、删最后一条后会话从 `chat/sessions` 消失、越权 404、未登录 401、非法 id 422）→ 后端 **81 passed**；网页 Playwright 实测（真实登录 demo 账号，新建会话，右键用户气泡→菜单→确认→DOM 与服务端同步移除，再删助手气泡→服务端清空，引导语无菜单）；App `tsc` 0 错、`tsx --test` 61 passed；APK 1.5.3 / versionCode 22。
