@@ -10,6 +10,7 @@ import hmac
 import io
 import json
 import logging
+import time as clock
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
@@ -29,6 +30,7 @@ from .db import engine, get_or_create_user, get_session, init_db
 from .llm import is_configured as llm_configured
 from .memory import clear_session, load_history, resolve_session_id
 from .models import (
+    AsrResult,
     ChatLog,
     ChatRequest,
     ConfirmRequest,
@@ -92,6 +94,7 @@ from .tools import (
     today_summary,
     user_tz_name,
 )
+from .asr import ALLOWED_FORMATS, MAX_AUDIO_BYTES, AsrError, transcribe_audio
 from .vision import VisionError, analyze_food_image, analyze_video_frames, read_b64
 
 logging.basicConfig(level=logging.INFO)
@@ -963,6 +966,73 @@ async def vision_video(payload: VisionVideoRequest, user: User = Depends(current
     except VisionError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+
+
+
+# ---------------------------------------------------------------------------
+# Speech-to-text: voice input from the phone (and any client)
+# ---------------------------------------------------------------------------
+
+_ASR_AUDIO_MIME = {
+    "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav",
+    "audio/mpeg": "mp3", "audio/mp3": "mp3",
+    "audio/mp4": "m4a", "audio/m4a": "m4a", "audio/x-m4a": "m4a",
+    "audio/ogg": "ogg", "application/ogg": "ogg",
+    "audio/webm": "webm", "audio/aac": "aac", "audio/flac": "flac",
+    "audio/pcm": "pcm",
+}
+_ASR_WINDOW_SECONDS = 600.0
+_ASR_MAX_PER_WINDOW = 30
+_asr_hits: dict[str, list[float]] = {}
+
+
+def _asr_rate_ok(ip: str) -> bool:
+    now = clock.monotonic()
+    hits = [t for t in _asr_hits.get(ip, []) if now - t < _ASR_WINDOW_SECONDS]
+    if len(hits) >= _ASR_MAX_PER_WINDOW:
+        _asr_hits[ip] = hits
+        return False
+    hits.append(now)
+    _asr_hits[ip] = hits
+    if len(_asr_hits) > 2000:
+        stale = [k for k, v in _asr_hits.items() if not v or now - v[-1] >= _ASR_WINDOW_SECONDS]
+        for k in stale[:1000]:
+            _asr_hits.pop(k, None)
+    return True
+
+
+def _asr_format(filename: str | None, content_type: str | None) -> str:
+    name = (filename or "").lower()
+    if "." in name:
+        ext = name.rsplit(".", 1)[-1]
+        if ext:
+            return ext
+    mime = (content_type or "").split(";", 1)[0].strip().lower()
+    return _ASR_AUDIO_MIME.get(mime, "")
+
+
+@app.post("/api/asr", response_model=AsrResult)
+async def asr(request: Request, file: UploadFile = File(...), lang: str = Query(default="")) -> dict:
+    """Transcribe a short voice clip. Open to the app without login; rate limited per IP."""
+    await _ensure_vision()
+    ip = (request.client.host if request.client else "unknown") or "unknown"
+    if not _asr_rate_ok(ip):
+        raise HTTPException(status_code=429, detail="语音识别请求过于频繁，请稍后再试")
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="音频为空")
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="语音过长，请控制在 20 秒以内")
+    fmt = _asr_format(file.filename, file.content_type)
+    if fmt not in ALLOWED_FORMATS:
+        raise HTTPException(status_code=400, detail="请上传 wav/mp3/m4a 等音频文件")
+    hint = lang if lang in ("zh", "en") else ""
+    try:
+        text = await transcribe_audio(read_b64(data), fmt, hint)
+    except AsrError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"text": text, "chars": len(text)}
 
 
 

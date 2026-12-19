@@ -418,6 +418,11 @@ class ReportOut(BaseModel):
     missing: list[str] = Field(default_factory=list)
 
 
+class AsrResult(BaseModel):
+    text: str = ""
+    chars: int = 0
+
+
 class VisionFoodResult(BaseModel):
     dish: str
     kcal: float
