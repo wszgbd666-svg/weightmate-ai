@@ -26,7 +26,7 @@
 | 5 落地与运行质量 | 3 | 现场演示效果 | 线上 `https://app.zhinengzhuli.xyz/agent/` + APK 1.5.5/24；`docs/demo-2min-script.md` + 备用录屏已录 | ✅ 现场前按清单彩排即可 |
 | | 3 | 工程规范（结构/注释/部署文档） | `app/ models db security tools agent rag vision scheduler sync` 分层；`agent/README.md`、`docs/BUILD-APK.md`、`deploy/` | ✅ |
 | | 2 | 创新性 | 中医体质+营养融合、多端账号双向同步（client_id 幂等/墓碑/文档 LWW）、确认令牌 | ✅ |
-| 6 PPT 汇报 | 5 | 内容与逻辑（含 SDD/GitHub/语音视觉说明） | `docs/ppt/WeightMate-Agent-5min.pptx`（9 页正文 + 附录评分对照页，v1.7.1） | ✅ |
+| 6 PPT 汇报 | 5 | 内容与逻辑（含 SDD/GitHub/语音视觉说明） | `docs/ppt/WeightMate-Agent-5min.pptx`（9 页正文 + 3 页内容附录：A TDD 具体内容 / B 双创 / C 其他加分项，v1.7.2） | ✅ |
 | | 3 | 时间控制 5 分钟 ±30 秒 | `docs/ppt/outline.md` 逐页时间表（0:00–5:00） | ✅ 需彩排计时 |
 | | 4 | 表达与 PPT 质量 | 统一绿白视觉、每页 6–8 要点、讲稿提纲 | ✅ 需本人演练 |
 | 7 答辩与表现 | 6 | 答辩问答（原理/代码/一致性） | `outline.md` 10 个高频问答 + `06-tdd.md` 红绿案例 | ✅ 建议按问答背熟数字：82/61/44/39 |

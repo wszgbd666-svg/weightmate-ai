@@ -1,0 +1,146 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', color: '#1A2420', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
+
+        <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>附录 B · 双创加分具体内容（+2）</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>04-product-analysis.md · 5 类竞品 / 3 类画像 / 4 种收入</Text>
+        </Box>
+        <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
+
+        <Text style={{ marginTop: 14, fontSize: 32, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            记录成本是流失首因，壁垒在「真实数据 + 垂直知识」
+        </Text>
+        <Text style={{ marginTop: 6, fontSize: 15.5, color: '#3F524A', lineHeight: 1.4 }}>
+            壁垒不在模型：工具调用 + 真实个人数据 + 垂直知识库（营养 / 中医 / 功法）+ 语音 / 视觉入口
+        </Text>
+
+        <Box style={{ marginTop: 8, height: 424, flexDirection: 'row', gap: 18 }}>
+
+            <Box style={{ width: 610, height: 424, flexDirection: 'column' }}>
+
+                <Box style={{ height: 180, border: '1px solid #D6E0DB', borderRadius: 12, overflow: 'hidden', flexDirection: 'column' }}>
+                    <Box style={{ height: 26, background: '#124B36', flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>5 类竞品</Text>
+                        <Text style={{ width: 160, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>强项</Text>
+                        <Text style={{ flex: 1, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>短板 / 我们的机会</Text>
+                    </Box>
+
+                    <Box style={{ height: 30, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 11.5, fontWeight: 'bold', color: '#1A2420' }}>薄荷健康</Text>
+                        <Text style={{ width: 160, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>食物库大、记录工具成熟</Text>
+                        <Text style={{ flex: 1, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>手动查库为主；缺体质 / 功法与数据闭环</Text>
+                    </Box>
+
+                    <Box style={{ height: 30, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 11.5, fontWeight: 'bold', color: '#1A2420' }}>Keep</Text>
+                        <Text style={{ width: 160, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>课程与社区强、品牌认知高</Text>
+                        <Text style={{ flex: 1, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>不记饮食营养；AI 不掌握个人记录</Text>
+                    </Box>
+
+                    <Box style={{ height: 30, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 11.5, fontWeight: 'bold', color: '#1A2420' }}>华为 / 小米健康</Text>
+                        <Text style={{ width: 160, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>硬件数据准、步数睡眠全</Text>
+                        <Text style={{ flex: 1, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>建议通用化；不回答「我该练什么」</Text>
+                    </Box>
+
+                    <Box style={{ height: 30, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 11.5, fontWeight: 'bold', color: '#1A2420' }}>ChatGPT 类通用大模型</Text>
+                        <Text style={{ width: 160, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>对话自然、知识面广</Text>
+                        <Text style={{ flex: 1, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>不知你今天吃了多少；写操作不落库</Text>
+                    </Box>
+
+                    <Box style={{ height: 30, flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ width: 156, paddingLeft: 12, fontSize: 11.5, fontWeight: 'bold', color: '#1A2420' }}>微信小程序减脂工具</Text>
+                        <Text style={{ width: 160, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>轻量、打开快</Text>
+                        <Text style={{ flex: 1, paddingRight: 8, fontSize: 12, color: '#3F524A' }}>无工具调用；交互仍是表单录入</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 234, marginTop: 10, border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>3 类用户画像（真实痛点 → 我们的用法）</Text>
+
+                    <Box style={{ height: 56, flexDirection: 'row', gap: 10, marginTop: 6 }}>
+                        <Box style={{ width: 180, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.4 }}>小林 · 27 岁 · 产品经理</Text>
+                            <Text style={{ fontSize: 11.5, color: '#5E7168', lineHeight: 1.4 }}>上海 · 减脂 5 kg</Text>
+                        </Box>
+                        <Text style={{ flex: 1, fontSize: 12, color: '#1A2420', lineHeight: 1.5 }}>嫌搜食物麻烦 → 说一句「番茄炒蛋盖饭 650 千卡」，或拍外卖盒识别</Text>
+                    </Box>
+
+                    <Box style={{ height: 64, flexDirection: 'row', gap: 10, marginTop: 4, background: '#F7FAF8', borderRadius: 8, padding: '4px 8px' }}>
+                        <Box style={{ width: 180, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.4 }}>王阿姨 · 52 岁 · 教师</Text>
+                            <Text style={{ fontSize: 11.5, color: '#5E7168', lineHeight: 1.4 }}>苏州 · 怕冷便秘失眠</Text>
+                        </Box>
+                        <Text style={{ flex: 1, fontSize: 12, color: '#1A2420', lineHeight: 1.5 }}>不知练什么、怕被骗 → 语音问体质功法，带来源推荐八段锦 / 太极，传视频看动作</Text>
+                    </Box>
+
+                    <Box style={{ height: 64, flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                        <Box style={{ width: 180, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.4 }}>B 端 · 健身 / 康养 / 校园</Text>
+                            <Text style={{ fontSize: 11.5, color: '#5E7168', lineHeight: 1.4 }}>要给会员差异化服务</Text>
+                        </Box>
+                        <Text style={{ flex: 1, fontSize: 12, color: '#1A2420', lineHeight: 1.5 }}>白牌接入智能体 API：会员语音记录 + 体质报告 + 管理后台</Text>
+                    </Box>
+                </Box>
+
+            </Box>
+
+            <Box style={{ width: 532, height: 424, flexDirection: 'column' }}>
+
+                <Box style={{ height: 196, background: '#F0F7F3', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>4 种收入（定价设想）</Text>
+
+                    <Box style={{ height: 33, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #C8DFD9', marginTop: 4 }}>
+                        <Text style={{ width: 110, fontSize: 12.5, fontWeight: 'bold', color: '#124B36' }}>C 端订阅</Text>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: '#3F524A', lineHeight: 1.35 }}>免费 10 次/日；Pro 无限对话 + 体质报告 + 视频分析</Text>
+                        <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>18–28 元/月</Text>
+                    </Box>
+
+                    <Box style={{ height: 33, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #C8DFD9' }}>
+                        <Text style={{ width: 110, fontSize: 12.5, fontWeight: 'bold', color: '#124B36' }}>增值方案</Text>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: '#3F524A', lineHeight: 1.35 }}>个性化饮食方案、功法课程包</Text>
+                        <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>9.9–39 元/份</Text>
+                    </Box>
+
+                    <Box style={{ height: 33, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #C8DFD9' }}>
+                        <Text style={{ width: 110, fontSize: 12.5, fontWeight: 'bold', color: '#124B36' }}>B 端 SaaS</Text>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: '#3F524A', lineHeight: 1.35 }}>康养 / 健身房 / 校园：API 调用 + 管理后台</Text>
+                        <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>5000–30000 元/年</Text>
+                    </Box>
+
+                    <Box style={{ height: 33, flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ width: 110, fontSize: 12.5, fontWeight: 'bold', color: '#124B36' }}>内容分成</Text>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: '#3F524A', lineHeight: 1.35 }}>功法视频、体质科普、打卡挑战</Text>
+                        <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>按合作约定</Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 218, marginTop: 10, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
+                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>成本、落地路径与差异化</Text>
+
+                    <Text style={{ fontSize: 11.8, color: '#1A2420', marginTop: 6, lineHeight: 1.5 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>成本：</span>单台 2C/4G 服务器 + SQLite 单文件；DeepSeek / 视觉按量计费，单用户日均不到 1 元
+                    </Text>
+                    <Text style={{ fontSize: 11.8, color: '#1A2420', marginTop: 6, lineHeight: 1.5 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>冷启动：</span>定时备份 10 份，个人 / 小团队即可上线；已有官网 /agent/ 与 APK 可直接试用
+                    </Text>
+                    <Text style={{ fontSize: 11.8, color: '#1A2420', marginTop: 6, lineHeight: 1.5 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>路径：</span>课程 / 健身房 30 人试点 → 校园 / 康养机构 API → 内容与课程分成
+                    </Text>
+                    <Text style={{ fontSize: 11.8, color: '#1A2420', marginTop: 6, lineHeight: 1.5 }}>
+                        <span style={{ fontWeight: 'bold', color: '#1F6E4E' }}>差异化：</span>中医体质 × 现代营养（39 块带来源、不诊断不开方）；写操作确认令牌；多端双向同步
+                    </Text>
+                </Box>
+
+            </Box>
+
+        </Box>
+
+        <Box style={{ height: 20, marginTop: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>附录 B · 双创加分具体内容（不计入 5 分钟）</Text>
+        </Box>
+
+    </Box>
+</Slide>

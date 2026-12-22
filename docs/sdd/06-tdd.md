@@ -7,7 +7,9 @@
 | 对应设计 | `02-design.md` v1.6、`05-accounts-sync-dashboard.md` |
 | 最后更新 | 2026-12-17 |
 
-> 结论：项目按 **测试驱动** 方式迭代：每条规格先写可执行的 Given-When-Then 用例（红）→ 最小实现（绿）→ 重构并同步任务清单。自动化现状：**后端 pytest 74 passed / 14 个测试文件**；**App tsc 0 错误 + 4 套 61 passed**；GitHub Actions 在 `main` 最新提交上全部 success。
+> 结论：项目按 **测试驱动** 方式迭代：每条规格先写可执行的 Given-When-Then 用例（红）→ 最小实现（绿）→ 重构并同步任务清单。自动化现状：**后端 pytest 82 passed / 17 个测试文件**；**App tsc 0 错误 + 4 套 61 passed**；GitHub Actions 在 `main` 最新提交上全部 success。
+>
+> 增量说明（2026-12-22）：第 2 节表格为 v1.6 基线（74 例 / 14 文件）；此后新增 `test_asr.py`（4）、`test_chat_delete.py`（3）、`test_client_diag.py`（1），合计 **82 例 / 17 文件**。`tests/test_client_diag.py` 覆盖 App 提醒诊断上报：入库成功、超 8KB 拒绝 413、超限 429。
 
 ---
 
