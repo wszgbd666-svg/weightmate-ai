@@ -10,10 +10,12 @@ import hmac
 import io
 import json
 import logging
+import os
 import time as clock
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
@@ -536,6 +538,153 @@ async def client_diag(request: Request, body: ClientDiagCreate) -> dict:
         diag_session.add(ClientDiag(kind=body.kind.strip() or "client", payload_json=raw))
         diag_session.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Specification / design docs (SDD / TDD) served from the repo's docs folder
+# ---------------------------------------------------------------------------
+
+_DOCS_CATALOG: tuple[dict[str, str], ...] = (
+    {
+        "slug": "01-spec",
+        "path": "sdd/01-spec.md",
+        "title": "需求规格说明书（F-01 ~ F-50）",
+        "group": "SDD",
+        "summary": "用户故事、功能与非功能需求、Given-When-Then 验收标准",
+    },
+    {
+        "slug": "02-design",
+        "path": "sdd/02-design.md",
+        "title": "技术设计文档（架构 / ER / 接口 / 一致性矩阵）",
+        "group": "SDD",
+        "summary": "总体架构、技术选型、模块划分、数据模型、接口清单与规格一致性矩阵",
+    },
+    {
+        "slug": "03-tasks",
+        "path": "sdd/03-tasks.md",
+        "title": "任务拆解与实施跟踪（T-01 ~ T-13）",
+        "group": "SDD",
+        "summary": "任务编号、产出文件、GitHub 提交哈希与部署/验证记录",
+    },
+    {
+        "slug": "04-product-analysis",
+        "path": "sdd/04-product-analysis.md",
+        "title": "选题与产品分析（竞品 / 画像 / 商业模式）",
+        "group": "双创",
+        "summary": "5 类竞品、3 类用户画像、4 种收入与成本结构",
+    },
+    {
+        "slug": "05-accounts-sync-dashboard",
+        "path": "sdd/05-accounts-sync-dashboard.md",
+        "title": "账号、双向同步与看板设计",
+        "group": "SDD",
+        "summary": "邮箱账号、client_id 幂等 / 墓碑 / LWW 同步协议、看板公式、会话与导出",
+    },
+    {
+        "slug": "06-tdd",
+        "path": "sdd/06-tdd.md",
+        "title": "TDD 测试驱动开发与测试报告",
+        "group": "TDD",
+        "summary": "测试分层、82 项后端 + 61 项 App 用例、8 组红→绿案例与未自动化清单",
+    },
+    {
+        "slug": "07-rubric-selfcheck",
+        "path": "sdd/07-rubric-selfcheck.md",
+        "title": "评分细则自查与答辩清单",
+        "group": "答辩",
+        "summary": "逐项对照评分表、否决项核查、风险与答辩前清单",
+    },
+    {
+        "slug": "08-voice-asr-reminders",
+        "path": "sdd/08-voice-asr-reminders.md",
+        "title": "增量设计：语音转写 / 原生提醒 / 删除 / 诊断",
+        "group": "SDD",
+        "summary": "v1.5.2–v1.5.5 的服务端语音转写 /api/asr、原生 AlarmManager 提醒、删消息与提醒诊断",
+    },
+    {
+        "slug": "demo-2min-script",
+        "path": "demo-2min-script.md",
+        "title": "2 分钟演示脚本与录屏说明",
+        "group": "演示",
+        "summary": "现场演示步骤、备用录屏时间线与诚实说明",
+    },
+    {
+        "slug": "ppt-outline",
+        "path": "ppt/outline.md",
+        "title": "5 分钟答辩讲稿提纲与问答",
+        "group": "答辩",
+        "summary": "逐页时间表、高频问答与答辩前检查清单",
+    },
+    {
+        "slug": "09-docs-viewer",
+        "path": "sdd/09-docs-viewer.md",
+        "title": "规范文档在线浏览（SDD / TDD 文档中心）",
+        "group": "工程",
+        "summary": "/api/docs 接口、白名单与安全、前端弹窗渲染与部署验收记录",
+    },
+)
+_DOC_BY_SLUG: dict[str, dict[str, str]] = {d["slug"]: d for d in _DOCS_CATALOG}
+
+
+def _docs_dir() -> Path | None:
+    """Resolve the docs directory: DOCS_DIR env, then repo docs/ or /opt deploy docs/."""
+    here = Path(__file__).resolve()
+    candidates: list[Path] = []
+    env = os.getenv("DOCS_DIR", "").strip()
+    if env:
+        candidates.append(Path(env))
+    candidates.append(here.parents[1] / "docs")  # agent/docs (deploy) or agent dir sibling
+    candidates.append(here.parents[2] / "docs")  # repo/docs
+    for cand in candidates:
+        if cand.is_dir():
+            return cand
+    return None
+
+
+def _doc_meta(d: dict[str, str], fp: Path) -> dict:
+    st = fp.stat()
+    return {
+        "slug": d["slug"],
+        "title": d["title"],
+        "group": d["group"],
+        "summary": d["summary"],
+        "bytes": st.st_size,
+        "updated_at": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/docs")
+async def list_docs() -> dict:
+    """Lists the SDD / TDD / demo documents that are present in the docs folder."""
+    root = _docs_dir()
+    items = []
+    if root is not None:
+        for d in _DOCS_CATALOG:
+            fp = root / d["path"]
+            if fp.is_file():
+                items.append(_doc_meta(d, fp))
+    return {"docs": items}
+
+
+@app.get("/api/docs/{slug}")
+async def get_doc(slug: str) -> dict:
+    """Returns one document's raw markdown (public docs, whitelisted slugs only)."""
+    d = _DOC_BY_SLUG.get(slug)
+    if d is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    root = _docs_dir()
+    if root is None:
+        raise HTTPException(status_code=404, detail="文档目录未配置")
+    fp = (root / d["path"]).resolve()
+    try:
+        fp.relative_to(root.resolve())
+    except ValueError:
+        raise HTTPException(status_code=404, detail="文档不存在") from None
+    if not fp.is_file():
+        raise HTTPException(status_code=404, detail="文档不存在")
+    meta = _doc_meta(d, fp)
+    meta["markdown"] = fp.read_text(encoding="utf-8")
+    return meta
 
 
 # ---------------------------------------------------------------------------

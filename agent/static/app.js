@@ -1355,6 +1355,138 @@
     }
   }
 
+  // ------------------------------------------------------------ docs viewer
+
+  function renderInlineMd(text) {
+    let s = escHtml(text);
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return s;
+  }
+
+  function renderMarkdown(md) {
+    const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    const listRe = /^\s*([-+*]|\d+\.)\s+(.*)$/;
+    const splitRow = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+    const specialStart = (ln) => /^\s*$/.test(ln) || /^#{1,6}\s+/.test(ln) || /^```/.test(ln) || /^\s*>/.test(ln) || listRe.test(ln) || /^\s*(-{3,}|\*{3,})\s*$/.test(ln);
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if (/^```/.test(line)) {
+        const buf = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        out.push(`<pre><code>${escHtml(buf.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const h = line.match(/^(#{1,4})\s+(.*)$/);
+      if (h) {
+        const lvl = h[1].length;
+        out.push(`<h${lvl}>${renderInlineMd(h[2])}</h${lvl}>`);
+        i++;
+        continue;
+      }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+        const head = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) { rows.push(splitRow(lines[i])); i++; }
+        const thead = head.map((c) => `<th>${renderInlineMd(c)}</th>`).join('');
+        const tbody = rows.map((r) => `<tr>${head.map((_, k) => `<td>${renderInlineMd(r[k] || '')}</td>`).join('')}</tr>`).join('');
+        out.push(`<div class="md-table-wrap"><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`);
+        continue;
+      }
+      if (/^\s*>/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { buf.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push(`<blockquote><p>${buf.map(renderInlineMd).join('<br>')}</p></blockquote>`);
+        continue;
+      }
+      if (listRe.test(line)) {
+        const ordered = /^\s*\d+\./.test(line);
+        const items = [];
+        while (i < lines.length && listRe.test(lines[i])) { items.push(listRe.exec(lines[i])[2]); i++; }
+        out.push(`<${ordered ? 'ol' : 'ul'}>${items.map((t) => `<li>${renderInlineMd(t)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`);
+        continue;
+      }
+      const para = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() && !specialStart(lines[i])) { para.push(lines[i]); i++; }
+      out.push(`<p>${para.map(renderInlineMd).join('<br>')}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  let docsLoaded = false;
+
+  async function loadDocs() {
+    const box = $('docs-list');
+    if (!box) return;
+    try {
+      const resp = await fetch(url('api/docs'));
+      const data = await resp.json();
+      const docs = data.docs || [];
+      if (!docs.length) {
+        box.innerHTML = '<p class="kb-empty">文档目录暂未配置，请稍后再试。</p>';
+        return;
+      }
+      box.innerHTML = '';
+      docs.forEach((d) => {
+        const card = el('button', 'doc-card');
+        card.type = 'button';
+        const top = el('div', 'doc-card-top');
+        top.appendChild(el('span', 'doc-card-tag', d.group || 'DOC'));
+        top.appendChild(el('span', 'doc-card-meta', d.bytes ? `${Math.max(1, Math.round(d.bytes / 1024))} KB` : ''));
+        card.appendChild(top);
+        card.appendChild(el('h3', '', d.title || d.slug));
+        card.appendChild(el('p', '', d.summary || ''));
+        card.appendChild(el('span', 'doc-card-cta', '点击阅读 →'));
+        card.onclick = () => void openDoc(d.slug);
+        box.appendChild(card);
+      });
+      docsLoaded = true;
+    } catch (e) {
+      box.innerHTML = `<p class="kb-empty">文档加载失败：${escHtml(e.message)}</p>`;
+    }
+  }
+
+  function closeDocModal() {
+    const modal = $('docs-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function openDoc(slug) {
+    const modal = $('docs-modal');
+    if (!modal) return;
+    const win = modal.querySelector('.modal-doc');
+    modal.hidden = false;
+    if (win) win.scrollTop = 0;
+    $('doc-title').textContent = '加载中…';
+    $('doc-group').textContent = 'DOC';
+    $('doc-meta').textContent = '';
+    $('doc-body').innerHTML = '<p class="kb-empty">读取文档中…</p>';
+    try {
+      const resp = await fetch(url(`api/docs/${encodeURIComponent(slug)}`));
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || '文档不存在');
+      $('doc-title').textContent = data.title || slug;
+      $('doc-group').textContent = data.group || 'DOC';
+      const when = data.updated_at ? new Date(data.updated_at).toLocaleDateString('zh-CN') : '';
+      const size = data.bytes ? `${Math.max(1, Math.round(data.bytes / 1024))} KB` : '';
+      $('doc-meta').textContent = [data.summary || '', when ? `更新于 ${when}` : '', size].filter(Boolean).join(' · ');
+      $('doc-body').innerHTML = renderMarkdown(data.markdown || '');
+      if (win) win.scrollTop = 0;
+    } catch (e) {
+      $('doc-title').textContent = '文档加载失败';
+      $('doc-body').innerHTML = `<p class="kb-empty">${escHtml(e.message)}</p>`;
+    }
+  }
+
   // ------------------------------------------------------------------ wiring
 
   function renderGreeting() {
@@ -1679,6 +1811,7 @@
   async function init() {
     setupSpeechRecognition();
     setupMessageDelete();
+    void loadDocs();
 
     try {
       const health = await fetch(url('api/health')).then((r) => r.json());
@@ -1731,7 +1864,7 @@
   $('tab-register').addEventListener('click', () => setAuthMode('register'));
   $('auth-form').addEventListener('submit', (e) => { e.preventDefault(); void submitAuth(); });
   $('auth-guest').addEventListener('click', () => void enterGuest());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAuth(); closeProfileModal(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAuth(); closeProfileModal(); closeDocModal(); } });
 
   // quick forms in the sidebar
   $('btn-add-meal').addEventListener('click', () => {
@@ -1801,6 +1934,10 @@
       void searchKb();
     }
   });
+
+  // docs viewer
+  $('doc-close').addEventListener('click', closeDocModal);
+  $('docs-modal').addEventListener('click', (e) => { if (e.target.id === 'docs-modal') closeDocModal(); });
 
   void init();
 })();

@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png?v=20261218a" />
   <link rel="shortcut icon" href="static/favicon.ico?v=20261218a" />
   <link rel="apple-touch-icon" sizes="180x180" href="static/apple-touch-icon.png?v=20261218a" />
-  <link rel="stylesheet" href="static/style.css?v=20261219a" />
+  <link rel="stylesheet" href="static/style.css?v=20261222a" />
 </head>
 <body>
   <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
@@ -112,6 +112,7 @@
       <nav class="nav-links" aria-label="主导航">
         <a href="/#features">产品功能</a>
         <a href="/wellness">养生功法</a>
+        <a href="#docs">规范文档</a>
         <a href="/agent/" class="active" aria-current="page">智能体</a>
         <a href="/#faq">常见问题</a>
       </nav>
@@ -413,6 +414,28 @@
     </div>
   </section>
 
+  <!-- ============================================================== docs -->
+  <section class="docs-section" id="docs">
+    <div class="container">
+      <div class="section-bar">
+        <div class="section-bar-title">
+          <span class="eyebrow">规范文档</span>
+          <h2>SDD / TDD 文档在线读</h2>
+        </div>
+        <div class="section-actions">
+          <a class="btn-outline" href="https://github.com/wszgbd666-svg/weightmate-ai/tree/main/docs/sdd" target="_blank" rel="noopener">
+            <svg class="ico-xs"><use href="#i-arrow" /></svg>
+            <span>在 GitHub 查看</span>
+          </a>
+        </div>
+      </div>
+      <p class="docs-lead">规格说明书、技术设计、任务跟踪、TDD 测试报告、评分自查与增量设计：直接读取仓库 docs/ 下的原文档，点卡片即可在这里阅读。</p>
+      <div id="docs-list" class="docs-grid">
+        <p class="kb-empty">加载文档列表中…</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ========================================================== features -->
   <section class="features" id="features">
     <div class="container">
@@ -487,6 +510,21 @@
       <span>Powered by Python + FastAPI · Function Calling · RAG</span>
     </div>
   </footer>
+
+  <!-- ========================================================== docs modal -->
+  <div id="docs-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-doc" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+      <button class="modal-close" id="doc-close" type="button" aria-label="关闭">
+        <svg class="ico"><use href="#i-x" /></svg>
+      </button>
+      <div class="doc-modal-head">
+        <span class="eyebrow" id="doc-group">DOC</span>
+        <h2 id="doc-title">文档</h2>
+        <p class="modal-sub" id="doc-meta"></p>
+      </div>
+      <div id="doc-body" class="doc-body"></div>
+    </div>
+  </div>
 
   <!-- ========================================================= profile modal -->
   <div id="profile-modal" class="modal-backdrop" hidden>
@@ -569,6 +607,6 @@
     </div>
   </div>
 
-  <script src="static/app.js?v=20261219a"></script>
+  <script src="static/app.js?v=20261222a"></script>
 </body>
 </html>
