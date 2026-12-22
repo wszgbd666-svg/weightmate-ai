@@ -3,7 +3,7 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>01 · 选题价值与需求分析</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页 + 附录</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
@@ -76,11 +76,11 @@
 
             <Box style={{ height: 76, border: '1px solid #D6E0DB', borderRadius: 12, padding: '12px 20px', flexDirection: 'row', gap: 28 }}>
                 <Text style={{ width: 548, fontSize: 16, color: '#3F524A', lineHeight: 1.55 }}>
-                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>已有基础：</span>官网 + React Native App 1.5.1/20，含原生计步、语音输入、拍照识别食物
+                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>已有基础：</span>官网 + React Native App 1.5.5/24，含原生计步、语音转写、拍照识别食物
                 </Text>
                 <Box style={{ width: 1, height: 48, background: '#E5EBE8' }} />
                 <Text style={{ width: 548, fontSize: 16, color: '#3F524A', lineHeight: 1.55 }}>
-                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>本轮扩展：</span>邮箱账号与双向同步、数据看板、知识库检索、CSV 导出、最近会话、桌面端布局修复
+                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>本轮扩展：</span>邮箱账号与双向同步、看板 / 检索 / 导出、会话删除、服务端语音转写与原生提醒
                 </Text>
             </Box>
 

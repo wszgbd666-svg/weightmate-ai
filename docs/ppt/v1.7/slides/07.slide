@@ -3,7 +3,7 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>06 · 工程质量与线上验证</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页 + 附录</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
@@ -19,9 +19,9 @@
             <Box style={{ height: 122, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
 
                 <Box style={{ width: 272, flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.05 }}>74</Text>
+                    <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.05 }}>82</Text>
                     <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1A2420', marginTop: 4, lineHeight: 1.3 }}>pytest passed</Text>
-                    <Text style={{ fontSize: 14, color: '#5E7168', marginTop: 2, lineHeight: 1.4 }}>14 个测试文件，覆盖 8 个模块</Text>
+                    <Text style={{ fontSize: 14, color: '#5E7168', marginTop: 2, lineHeight: 1.4 }}>17 个测试文件，覆盖核心与增量</Text>
                 </Box>
 
                 <Box style={{ width: 1, height: 80, background: '#D6E0DB' }} />
@@ -35,7 +35,7 @@
                 <Box style={{ width: 1, height: 80, background: '#D6E0DB' }} />
 
                 <Box style={{ width: 272, flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.05 }}>30</Text>
+                    <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.05 }}>44</Text>
                     <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1A2420', marginTop: 4, lineHeight: 1.3 }}>API 路由</Text>
                     <Text style={{ fontSize: 14, color: '#5E7168', marginTop: 2, lineHeight: 1.4 }}>/agent/docs 在线可查 OpenAPI</Text>
                 </Box>
@@ -60,19 +60,19 @@
 
                 <Box style={{ height: 60, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
                     <Text style={{ width: 150, paddingLeft: 18, fontSize: 16, fontWeight: 'bold', color: '#124B36' }}>测试</Text>
-                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>pytest 74 例 + tsx 61 例，覆盖鉴权、邮箱账号、工具与确认重放、RAG、同步、看板、CSV、迁移</Text>
+                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>pytest 82 例 + tsx 61 例：账号 / 工具确认 / RAG / 同步 / 看板 / 语音转写 / 删除 / 诊断</Text>
                     <Text style={{ width: 308, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>全部通过</Text>
                 </Box>
 
                 <Box style={{ height: 60, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
                     <Text style={{ width: 150, paddingLeft: 18, fontSize: 16, fontWeight: 'bold', color: '#124B36' }}>CI</Text>
-                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>GitHub Actions：quality + build + agent-tests + App tsc/tsx，main 最新提交 af1fb4a</Text>
+                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>GitHub Actions：quality + build + agent-tests + App tsc/tsx，main 最新提交 945454d</Text>
                     <Text style={{ width: 308, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>绿</Text>
                 </Box>
 
                 <Box style={{ height: 60, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
                     <Text style={{ width: 150, paddingLeft: 18, fontSize: 16, fontWeight: 'bold', color: '#124B36' }}>线上冒烟</Text>
-                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>/api/health 200；看板 BMR 1669 / TDEE 2295 / 摄入 1895 / 蛋白 115；同步、CSV、知识库命中 200</Text>
+                    <Text style={{ width: 700, paddingRight: 16, fontSize: 15, color: '#1A2420', lineHeight: 1.45 }}>/api/health 200；看板 BMR 1669 / TDEE 2295 / 摄入 1895 / 蛋白 115；同步、CSV、知识库、语音转写均 200</Text>
                     <Text style={{ width: 308, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>通过</Text>
                 </Box>
 

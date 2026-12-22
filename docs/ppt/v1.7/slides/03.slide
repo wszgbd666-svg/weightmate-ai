@@ -3,7 +3,7 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>02 · 功能清单与整体方案</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页 + 附录</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
@@ -98,7 +98,7 @@
 
                 <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>
                     <Text style={{ width: 92, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>语音能力</Text>
-                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>Web Speech 识别后自动发送 + speechSynthesis 朗读/停止；App 原生识别与 TTS</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#3F524A', lineHeight: 1.5 }}>网页 Web Speech 识别 + speechSynthesis 朗读；App 录音上传 /api/asr 服务端转写 + TTS</Text>
                 </Box>
 
                 <Box style={{ height: 75, borderBottom: '1px solid #E5EBE8', paddingTop: 10, paddingBottom: 10, flexDirection: 'row', gap: 14 }}>

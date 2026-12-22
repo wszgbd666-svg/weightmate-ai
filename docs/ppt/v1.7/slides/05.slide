@@ -3,7 +3,7 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>04 · 技术架构与关键实现</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>5 分钟答辩 · 9 页 + 附录</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
@@ -24,7 +24,7 @@
                         <Text style={{ fontSize: 14, color: '#3F524A', marginTop: 4, lineHeight: 1.45 }}>原生 JS 单页 · SSE/WS · 语音与视觉 · 看板</Text>
                     </Box>
                     <Box style={{ width: 293, height: 86, background: '#FFFFFF', border: '1px solid #D6E0DB', borderRadius: 10, padding: '10px 14px', flexDirection: 'column' }}>
-                        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>手机 App · 1.5.1 / 20</Text>
+                        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>手机 App · 1.5.5 / 24</Text>
                         <Text style={{ fontSize: 14, color: '#3F524A', marginTop: 4, lineHeight: 1.45 }}>React Native · 计步 / 语音 / 拍照 · 同步</Text>
                     </Box>
                 </Box>
