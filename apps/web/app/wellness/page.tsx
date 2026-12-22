@@ -66,8 +66,8 @@ const ROUTINES: Routine[] = [
   {
     slug: 'jingang',
     name: '八部金刚功',
-    subtitle: '张至顺道长传授',
-    duration: '16 分钟',
+    subtitle: '张至顺道长传授 · 节选',
+    duration: '约 5 分钟（节选）',
     level: '进阶',
     meridians: '强筋骨、通八脉',
     benefits: [

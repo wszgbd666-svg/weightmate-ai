@@ -62,3 +62,20 @@
 | 文案 | 中英文 | `coach.deleteHint / coach.deleteTitle / coach.deleteConfirm / coach.deleteAction` |
 
 测试：`tests/test_chat_delete.py`（历史含 id、删除一条后顺序不变、重复删 404、删最后一条后会话从 `chat/sessions` 消失、越权 404、未登录 401、非法 id 422）→ 后端 **81 passed**；网页 Playwright 实测（真实登录 demo 账号，新建会话，右键用户气泡→菜单→确认→DOM 与服务端同步移除，再删助手气泡→服务端清空，引导语无菜单）；App `tsc` 0 错、`tsx --test` 61 passed；APK 1.5.3 / versionCode 22。
+
+## 8. 增量（v1.5.5 / 24）：养生视频卡死修复 + 提醒诊断上报
+
+### 8.1 三个养生视频卡死（服务器 `/var/www/downloads/videos/`）
+| 文件 | 检测结果 | 修复 |
+| --- | --- | --- |
+| `baduanjin.mp4`（八段锦） | 视频流完好（576×432/25fps/13:10），但 `moov` 在文件尾（非 faststart），且 AAC 音轨从 9:37 起损坏（ffmpeg 报 `Prediction is not allowed in AAC-LC` 等 45 条解码错误）导致播放器播到该处卡死 | 保留视频流直接 copy；音轨用 ffmpeg 重编码为干净 AAC（`aresample=async=1`，修后 0 解码错误、各时段音量正常）；`-movflags +faststart` 把 moov 前置；文件 53.4MB |
+| `jingang.mp4`（八部金刚功） | 文件被截断：mdat 声明 15.9MB 实际仅 7.25MB，有效包只到 326.9s（原 823.5s 的 40%），播到该处即无数据 | 取完整可解码的 0–320s 重新封装（copy + faststart，6.6MB，0 错误），定位为「节选」；App 与官网源码文案改为「约 5 分钟 / 节选」 |
+| `taiji.mp4`（二十四式太极拳） | 完好（640×352/30fps/4:55，moov 前置，0 解码错误） | 保持不变 |
+
+- nginx `wm-app.conf` 新增 `location /downloads/videos/`（去掉原 `/downloads/` 的 `Content-Disposition: attachment`，保留 Range/206 与缓存），备份 `/root/bak/wm-app.conf-20261222`、原视频 `/root/bak/videos-20261222-orig.tar.gz`。
+
+### 8.2 到点提醒未达：客户端诊断上报
+- 后端 `client_diags` 表（`ClientDiag` / `ClientDiagCreate`）+ `POST /api/diag/client`（匿名、单条 ≤8KB、每 IP 60 次/10 分钟），测试 `tests/test_client_diag.py`；全量 **82 passed**。
+- App `src/lib/notifications.ts`：`reportReminderDiagnostics(force)` 上报 应用版本/Android 版本/品牌型号/运行时通知权限/存储的提醒设置/原生 `getStatus()`（scheduled、lastFiredAt、lastFiredOk、exactAllowed、channelImportance）；在首页刷新（10 分钟节流）与「我的」诊断、测试通知后自动上报。
+- 原生 `openAppSettings()`（`ACTION_APPLICATION_DETAILS_SETTINGS`）与 Profile 底部「到点没收到提醒？点这里打开应用设置，允许自启动/后台运行/不受电池优化限制」入口；`triggerOverdue` 补发窗口 8h → 14h（次日早上打开也会补发昨晚小结）。
+- App 版本 **1.5.5 / versionCode 24**，`tsc` 0 错、`tsx --test` 61 passed。

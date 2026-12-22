@@ -33,6 +33,8 @@ from .models import (
     AsrResult,
     ChatLog,
     ChatRequest,
+    ClientDiag,
+    ClientDiagCreate,
     ConfirmRequest,
     DailySummary,
     ExerciseCreate,
@@ -495,6 +497,45 @@ async def ws_chat(websocket: WebSocket, token: str = Query(default="")) -> None:
                         return
     except WebSocketDisconnect:
         return
+
+
+# ---------------------------------------------------------------------------
+# Anonymous client diagnostics (e.g. reminder scheduling state from the app)
+# ---------------------------------------------------------------------------
+
+_DIAG_WINDOW_SECONDS = 600.0
+_DIAG_MAX_PER_WINDOW = 60
+_diag_hits: dict[str, list[float]] = {}
+
+
+def _diag_rate_ok(ip: str) -> bool:
+    now = clock.monotonic()
+    hits = [t for t in _diag_hits.get(ip, []) if now - t < _DIAG_WINDOW_SECONDS]
+    if len(hits) >= _DIAG_MAX_PER_WINDOW:
+        _diag_hits[ip] = hits
+        return False
+    hits.append(now)
+    _diag_hits[ip] = hits
+    if len(_diag_hits) > 2000:
+        stale = [k for k, v in _diag_hits.items() if not v or now - v[-1] >= _DIAG_WINDOW_SECONDS]
+        for k in stale[:1000]:
+            _diag_hits.pop(k, None)
+    return True
+
+
+@app.post("/api/diag/client")
+async def client_diag(request: Request, body: ClientDiagCreate) -> dict:
+    """Stores a small JSON diagnostic snapshot sent by the app (no secrets expected)."""
+    ip = (request.client.host if request.client else "unknown") or "unknown"
+    if not _diag_rate_ok(ip):
+        raise HTTPException(status_code=429, detail="请求过于频繁")
+    raw = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"))
+    if len(raw) > 8000:
+        raise HTTPException(status_code=413, detail="诊断信息过大")
+    with Session(engine) as diag_session:
+        diag_session.add(ClientDiag(kind=body.kind.strip() or "client", payload_json=raw))
+        diag_session.commit()
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------------------

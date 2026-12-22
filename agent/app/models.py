@@ -120,6 +120,20 @@ class ChatLog(SQLModel, table=True):
     created_at: datetime = SQLField(default_factory=now)
 
 
+class ClientDiag(SQLModel, table=True):
+    __tablename__ = "client_diags"
+
+    id: int | None = SQLField(default=None, primary_key=True)
+    kind: str = SQLField(default="client", index=True, max_length=32)
+    payload_json: str = SQLField(default="{}")
+    created_at: datetime = SQLField(default_factory=now)
+
+
+class ClientDiagCreate(BaseModel):
+    kind: str = Field(default="reminder", max_length=32)
+    payload: dict = Field(default_factory=dict)
+
+
 class ChatSession(SQLModel, table=True):
     __tablename__ = "chat_sessions"
     __table_args__ = (UniqueConstraint("user_id", "session_id", name="uq_chat_session"),)
