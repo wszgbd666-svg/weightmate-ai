@@ -3,149 +3,117 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>附录 A · TDD 具体内容</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>06-tdd.md · agent/tests · src/**/__tests__</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>06-tdd.md · agent/tests · 实跑结果</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
-        <Text style={{ marginTop: 14, fontSize: 32, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
-            先写失败用例，再写最小实现，最后全量回归
+        <Text style={{ marginTop: 14, fontSize: 34, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            一次 TDD 闭环：写红 → 跑红 → 最小实现 → 全量回归
         </Text>
-        <Text style={{ marginTop: 6, fontSize: 15.5, color: '#3F524A', lineHeight: 1.4 }}>
-            8 组红→绿都来自真实迭代记录；82 项后端 + 61 项 App 用例在本地与 GitHub Actions 各跑一遍
+        <Text style={{ marginTop: 6, fontSize: 16, color: '#3F524A', lineHeight: 1.4 }}>
+            8 组红→绿来自真实迭代；后端 82 例 / 17 文件、App 61 例 + tsc 0 错，GitHub Actions 每次推送都跑
         </Text>
 
-        <Box style={{ marginTop: 8, height: 66, flexDirection: 'row', gap: 16 }}>
+        <Box style={{ marginTop: 14, height: 426, flexDirection: 'row', gap: 28 }}>
 
-            <Box style={{ width: 278, height: 66, background: '#F0F7F3', border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.0 }}>82</Text>
-                <Text style={{ flex: 1, fontSize: 12.5, color: '#3F524A', lineHeight: 1.4 }}>pytest passed{'\n'}17 个测试文件</Text>
-            </Box>
+            <Box style={{ width: 622, height: 426, background: '#F0F7F3', borderRadius: 14, padding: '14px 22px', flexDirection: 'column' }}>
 
-            <Box style={{ width: 278, height: 66, background: '#F0F7F3', border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.0 }}>61</Text>
-                <Text style={{ flex: 1, fontSize: 12.5, color: '#3F524A', lineHeight: 1.4 }}>tsx passed{'\n'}tsc --noEmit 0 错</Text>
-            </Box>
-
-            <Box style={{ width: 278, height: 66, background: '#F0F7F3', border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.0 }}>8</Text>
-                <Text style={{ flex: 1, fontSize: 12.5, color: '#3F524A', lineHeight: 1.4 }}>组红→绿案例{'\n'}红:复现失败 → 绿:通过</Text>
-            </Box>
-
-            <Box style={{ width: 278, height: 66, background: '#F0F7F3', border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.0 }}>3</Text>
-                <Text style={{ flex: 1, fontSize: 12.5, color: '#3F524A', lineHeight: 1.4 }}>个 CI 工作流{'\n'}quality / build / agent-tests</Text>
-            </Box>
-
-        </Box>
-
-        <Box style={{ marginTop: 8, height: 334, flexDirection: 'row', gap: 18 }}>
-
-            <Box style={{ width: 700, height: 334, border: '1px solid #D6E0DB', borderRadius: 12, overflow: 'hidden', flexDirection: 'column' }}>
-
-                <Box style={{ height: 28, background: '#124B36', flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>#</Text>
-                    <Text style={{ width: 290, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>红 · 先复现失败</Text>
-                    <Text style={{ width: 286, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>绿 · 最小修复让它通过</Text>
-                    <Text style={{ flex: 1, fontSize: 12.5, fontWeight: 'bold', color: '#FFFFFF' }}>回归</Text>
+                <Box style={{ height: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36' }}>TDD 的五个步骤</Text>
+                    <Text style={{ fontSize: 13.5, color: '#5E7168' }}>先写会失败的测试</Text>
                 </Box>
 
-                <Box style={{ height: 37, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>01</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>UTC 日界与 naive datetime 混用，写库抛 TypeError</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>models.now() / day_bounds 统一 UTC-aware</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>82 passed</Text>
+                <Box style={{ marginTop: 6, flexDirection: 'column', gap: 2 }}>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>1</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>写红测试</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>按 F-xx 的 Given-When-Then 新增用例（TestClient + 临时 SQLite）</Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>2</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>跑出红</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>pytest 失败原因必须是功能缺失，不是测试写错（如邮箱 422）</Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>3</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>最小实现</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>只改到该用例通过，例：_normalize_account 支持邮箱 ≤64 位</Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>4</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>全量回归</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>后端 82 + App 61 + tsc 0 错；重构不破坏旧例（8 组红→绿）</Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>5</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>固化留痕</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>测试与实现同次提交；Actions 三工作流兜底（main 945454d）</Text>
+                        </Box>
+                    </Box>
+
                 </Box>
 
-                <Box style={{ height: 37, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>02</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>注册时输入邮箱被用户名规则拦成 422</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>_normalize_account 支持邮箱 ≤64 位</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>test_accounts</Text>
-                </Box>
-
-                <Box style={{ height: 37, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>03</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>/api/sync 同请求“先删后推”，墓碑失效、记录复活</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>按 kind 收集 deleted_ids，同请求 upsert 跳过</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>test_cloud_sync</Text>
-                </Box>
-
-                <Box style={{ height: 37, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>04</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>看板测试调用旧 save_turn 签名失败</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>对齐 5 参数签名 + Mifflin-St Jeor 目标计算</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>test_dashboard</Text>
-                </Box>
-
-                <Box style={{ height: 37, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>05</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>/agent/ 静态资源 404，页面只有裸 DOM 无样式</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>nginx 保留 /agent 前缀 + no-store + 资源 ?v=</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>线上 200</Text>
-                </Box>
-
-                <Box style={{ height: 37, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>06</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>步数不走：getStepCountAsync 抛 NotImplemented</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>原生计步模块 + 本地日基线，JS 2s 轮询</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>dex 含模块</Text>
-                </Box>
-
-                <Box style={{ height: 37, flexDirection: 'row', alignItems: 'center', borderBottom: '1px solid #E5EBE8' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>07</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>21:00 提醒未到：默认关闭 + 渠道未先创建</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>默认开启 + 渠道 + 精确闹钟 + 补发</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>tsc 0</Text>
-                </Box>
-
-                <Box style={{ height: 37, background: '#F7FAF8', flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={{ width: 30, paddingLeft: 10, fontSize: 11.5, fontWeight: 'bold', color: '#1F6E4E' }}>08</Text>
-                    <Text style={{ width: 290, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>App 邮箱登录被“只认用户名”正则拒绝</Text>
-                    <Text style={{ width: 286, paddingRight: 8, fontSize: 11.5, color: '#1A2420', lineHeight: 1.28 }}>邮箱 / 用户名二选一 + UTF-16LE 文案校验</Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: '#5E7168' }}>APK 校验</Text>
+                <Box style={{ marginTop: 6, width: 578, height: 118, borderRadius: 12, overflow: 'hidden' }}>
+                    <Image src="assets/tdd_terminal.png" style={{ width: 578, height: 118, objectFit: 'cover' }} />
                 </Box>
 
             </Box>
 
-            <Box style={{ width: 442, height: 334, flexDirection: 'column' }}>
+            <Box style={{ width: 510, height: 426, flexDirection: 'column' }}>
 
-                <Box style={{ height: 142, background: '#F0F7F3', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>怎么跑（本地无 Key 也能跑）</Text>
-                    <Text style={{ fontSize: 12.5, color: '#1A2420', marginTop: 6, lineHeight: 1.7 }}>
-                        cd agent && python -m pytest -q → 82 passed{'\n'}
-                        npx tsc --noEmit → 0 errors{'\n'}
-                        npx tsx --test src/**/__tests__/*.test.ts → 61 passed{'\n'}
-                        17 个用例文件：TestClient + 临时 SQLite，不调外网/模型
-                    </Text>
+                <Box style={{ height: 56, borderBottom: '1px solid #E5EBE8', paddingTop: 8, paddingBottom: 8, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>后端测试</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>pytest 82 例 / 17 文件，不调外网或模型</Text>
                 </Box>
 
-                <Box style={{ height: 104, marginTop: 6, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>后端测试分布（17 文件 · 82 例）</Text>
-                    <Text style={{ fontSize: 11.5, color: '#1A2420', marginTop: 5, lineHeight: 1.55 }}>
-                        tools 13 · agent_loop 9 · api 8 · api_extra 9 · sync 7 · memory 5{'\n'}
-                        accounts 4 · auth_policy 4 · asr 4 · vision 4 · backup 3 · chat_delete 3{'\n'}
-                        rag_eval 3 · cloud_sync 2 · dashboard 2 · client_diag 1 · migration 1
-                    </Text>
+                <Box style={{ height: 56, borderBottom: '1px solid #E5EBE8', paddingTop: 8, paddingBottom: 8, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>App 测试</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>tsx 4 套 61 例，tsc --noEmit 0 错</Text>
                 </Box>
 
-                <Box style={{ height: 72, marginTop: 6, border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>App 4 套件 · 61 例</Text>
-                    <Text style={{ fontSize: 11.5, color: '#3F524A', marginTop: 2, lineHeight: 1.45 }}>
-                        contract 仓储契约 · offlineQueue 离线队列{'\n'}
-                        coachContext 上下文 · agentSync 同步 / 令牌
-                    </Text>
+                <Box style={{ height: 56, borderBottom: '1px solid #E5EBE8', paddingTop: 8, paddingBottom: 8, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>红→绿案例</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>8 组写入 06-tdd.md：时区 / 邮箱 / 墓碑 / 看板</Text>
+                </Box>
+
+                <Box style={{ height: 56, borderBottom: '1px solid #E5EBE8', paddingTop: 8, paddingBottom: 8, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>增量用例</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>asr 4 · chat_delete 3 · client_diag 1 · CI 3 工作流</Text>
+                </Box>
+
+                <Box style={{ marginTop: 6, width: 510, height: 184, borderRadius: 12, overflow: 'hidden' }}>
+                    <Image src="assets/tdd_code.png" style={{ width: 510, height: 184, objectFit: 'cover' }} />
                 </Box>
 
             </Box>
 
         </Box>
 
-        <Box style={{ height: 28, marginTop: 8, background: '#F7FAF8', border: '1px solid #D6E0DB', borderRadius: 8, padding: '0px 12px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 12.5, color: '#1A2420' }}>CI：GitHub Actions 每次推送跑 quality · build · agent-tests（Python 3.12 + compileall + pytest）</Text>
-            <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>main 945454d</Text>
-        </Box>
-
-        <Box style={{ height: 20, marginTop: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>附录 A · TDD 具体内容（不计入 5 分钟）</Text>
         </Box>

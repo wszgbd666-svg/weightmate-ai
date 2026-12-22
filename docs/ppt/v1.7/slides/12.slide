@@ -3,103 +3,122 @@
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>附录 C · 其他加分项具体内容</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>07-rubric-selfcheck.md · 04-product-analysis.md</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>07-rubric-selfcheck.md · 技术 / 创新 / 留痕</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
 
-        <Text style={{ marginTop: 14, fontSize: 32, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
-            技术综合度、创新性、可追溯：分别落在哪
+        <Text style={{ marginTop: 14, fontSize: 34, fontWeight: 'bold', lineHeight: 1.2, color: '#124B36' }}>
+            技术综合度、创新性与可追溯：分别落在哪
         </Text>
-        <Text style={{ marginTop: 6, fontSize: 15.5, color: '#3F524A', lineHeight: 1.4 }}>
-            评分细则的加分与过程分都有对应实现：文件、接口、GitHub 记录，可现场打开验证
+        <Text style={{ marginTop: 6, fontSize: 16, color: '#3F524A', lineHeight: 1.4 }}>
+            评分细则里的加分与过程分都有对应实现：文件、接口与 GitHub 提交记录，可现场打开验证
         </Text>
 
-        <Box style={{ marginTop: 8, height: 440, flexDirection: 'column' }}>
+        <Box style={{ marginTop: 14, height: 426, flexDirection: 'row', gap: 28 }}>
 
-            <Box style={{ height: 196, flexDirection: 'row', gap: 18 }}>
+            <Box style={{ width: 622, height: 426, background: '#F0F7F3', borderRadius: 14, padding: '14px 22px', flexDirection: 'column' }}>
 
-                <Box style={{ width: 610, height: 196, background: '#F0F7F3', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>技术综合度（+3，4 类已覆盖上限）</Text>
-
-                    <Box style={{ height: 36, flexDirection: 'row', alignItems: 'center', marginTop: 5 }}>
-                        <Text style={{ width: 86, fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>RAG 知识库</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.42 }}>TF-IDF 中文 2-gram + 同义词，6 类 39 块；/api/knowledge/search，回答带 citations</Text>
-                    </Box>
-                    <Box style={{ height: 36, flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ width: 86, fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>WebSocket</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.42 }}>/ws/chat?token= 与 SSE 双通道；tool / confirm / citation / delta / done 同协议</Text>
-                    </Box>
-                    <Box style={{ height: 36, flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ width: 86, fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>定时任务</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.42 }}>21:00 每日小结 scheduler + 启动补跑；App 原生 setAlarmClock + 过期补发</Text>
-                    </Box>
-                    <Box style={{ height: 36, flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ width: 86, fontSize: 12.5, fontWeight: 'bold', color: '#1F6E4E' }}>Token 鉴权</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.42 }}>HMAC-SHA256 过期令牌 + PBKDF2 密码哈希；401 / 403 策略与单测</Text>
-                    </Box>
+                <Box style={{ height: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#124B36' }}>技术加分落地的五项</Text>
+                    <Text style={{ fontSize: 13.5, color: '#5E7168' }}>07-rubric-selfcheck.md</Text>
                 </Box>
 
-                <Box style={{ width: 532, height: 196, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 14px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>创新性（2 分）· 3 个创新点</Text>
+                <Box style={{ marginTop: 6, flexDirection: 'column', gap: 2 }}>
 
-                    <Box style={{ height: 48, flexDirection: 'row', alignItems: 'flex-start', marginTop: 5 }}>
-                        <Text style={{ width: 22, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>1</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.48 }}><span style={{ fontWeight: 'bold' }}>中医体质 × 现代营养：</span>39 块带来源引用，不诊断不开方；减脂设热量下限 1200 / 1500</Text>
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>1</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>RAG 知识库</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>TF-IDF 中文 2-gram + 同义词，6 类 39 块；回答带 citations</Text>
+                        </Box>
                     </Box>
-                    <Box style={{ height: 48, flexDirection: 'row', alignItems: 'flex-start' }}>
-                        <Text style={{ width: 22, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>2</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.48 }}><span style={{ fontWeight: 'bold' }}>多端双向同步：</span>同一邮箱账号；client_id 幂等 upsert + 墓碑优先 + 文档 LWW，删除同步</Text>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>2</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>WebSocket</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>/ws/chat 与 SSE 双通道；tool / confirm / done 同协议</Text>
+                        </Box>
                     </Box>
-                    <Box style={{ height: 48, flexDirection: 'row', alignItems: 'flex-start' }}>
-                        <Text style={{ width: 22, fontSize: 15, fontWeight: 'bold', color: '#1F6E4E' }}>3</Text>
-                        <Text style={{ flex: 1, fontSize: 11.8, color: '#1A2420', lineHeight: 1.48 }}><span style={{ fontWeight: 'bold' }}>写操作确认令牌：</span>先弹预览卡片 → 确认令牌校验 → 执行；防重放、跨用户 403</Text>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>3</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>定时任务</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>21:00 每日小结 + 启动补跑；App 原生 setAlarmClock 提醒</Text>
+                        </Box>
                     </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>4</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>Token 鉴权</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>HMAC-SHA256 过期令牌 + PBKDF2 密码哈希；401 / 403 单测</Text>
+                        </Box>
+                    </Box>
+
+                    <Box style={{ height: 47, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                        <Box style={{ width: 25, height: 25, borderRadius: 13, background: '#1F6E4E', justifyContent: 'center', alignItems: 'center', marginTop: 1 }}>
+                            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1 }}>5</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column' }}>
+                            <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>可追溯</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>SDD 8 篇 / F-01~F-50；PR #1–#3；Actions 3 工作流</Text>
+                        </Box>
+                    </Box>
+
+                </Box>
+
+                <Box style={{ marginTop: 6, width: 578, height: 118, borderRadius: 12, overflow: 'hidden' }}>
+                    <Image src="assets/git_log.png" style={{ width: 578, height: 118, objectFit: 'cover' }} />
                 </Box>
 
             </Box>
 
-            <Box style={{ marginTop: 8, height: 148, flexDirection: 'row', gap: 16 }}>
+            <Box style={{ width: 510, height: 426, flexDirection: 'column' }}>
 
-                <Box style={{ width: 278, height: 148, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 12px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>SDD 文档（10 分）</Text>
-                    <Text style={{ fontSize: 11.5, color: '#1A2420', marginTop: 5, lineHeight: 1.5 }}>
-                        01–08 共 8 篇；F-01~F-50 验收标准；02-design §15 一致性矩阵：任一 F 可反查设计与实现
-                    </Text>
+                <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>技术加分</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>RAG / WebSocket / 定时 / Token，四类全覆盖</Text>
                 </Box>
 
-                <Box style={{ width: 278, height: 148, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 12px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>GitHub 留痕（10 分）</Text>
-                    <Text style={{ fontSize: 11.5, color: '#1A2420', marginTop: 5, lineHeight: 1.5 }}>
-                        PR #1–#3 评审合并；feat / fix 分支 9 个；语义提交 60+；Actions 3 个工作流（quality / build / agent-tests）
-                    </Text>
+                <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>创新性</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>体质 × 营养、双向同步、写操作确认令牌</Text>
                 </Box>
 
-                <Box style={{ width: 278, height: 148, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 12px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>任务追踪（答辩 13 分）</Text>
-                    <Text style={{ fontSize: 11.5, color: '#1A2420', marginTop: 5, lineHeight: 1.5 }}>
-                        03-tasks 的 T-01~T-13 逐条对应产出文件 + commit 哈希（T-11 部署、T-12 文档等）
-                    </Text>
+                <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>SDD 文档</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>8 篇 + F-01~F-50 + 一致性矩阵；任务对提交</Text>
                 </Box>
 
-                <Box style={{ width: 278, height: 148, border: '1px solid #D6E0DB', borderRadius: 12, padding: '10px 12px', flexDirection: 'column' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.3 }}>线上可验证（8 分）</Text>
-                    <Text style={{ fontSize: 11.5, color: '#1A2420', marginTop: 5, lineHeight: 1.5 }}>
-                        44 路由在线；/api/health 200；APK 1.5.5/24；备用录屏 2:02；systemd 服务可回滚
-                    </Text>
+                <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>GitHub</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>PR #1–#3、9 个分支、Actions 3 工作流</Text>
                 </Box>
 
-            </Box>
+                <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
+                    <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>否决项</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>语音 / 视觉 / 工具调用 / SDD / GitHub / 可演示</Text>
+                </Box>
 
-            <Box style={{ marginTop: 8, height: 80, background: '#F7FAF8', border: '1px solid #D6E0DB', borderRadius: 12, padding: '8px 14px', flexDirection: 'column' }}>
-                <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>否决项逐条守住：语音 · 视觉 · 工具调用 · SDD · GitHub · 可演示</Text>
-                <Text style={{ fontSize: 11.5, color: '#3F524A', marginTop: 4, lineHeight: 1.5 }}>
-                    语音：网页 Web Speech + App 录音上传 /api/asr · 视觉：/api/vision/food 与 /api/vision/video · 工具：tools.py 14 个 + /api/chat/confirm · SDD 8 篇 + GitHub 公开仓库 · 现场可演示（备用录屏在桌面）
-                </Text>
+                <Box style={{ marginTop: 6, width: 510, height: 184, borderRadius: 12, overflow: 'hidden' }}>
+                    <Image src="assets/confirm_chat.jpg" style={{ width: 510, height: 184, objectFit: 'cover' }} />
+                </Box>
+
             </Box>
 
         </Box>
 
-        <Box style={{ height: 20, marginTop: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>附录 C · 其他加分项（不计入 5 分钟）</Text>
         </Box>

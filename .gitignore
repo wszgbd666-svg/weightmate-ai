@@ -95,3 +95,6 @@ agent/venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# slidep render cache
+docs/ppt/v1.7/.cache/
