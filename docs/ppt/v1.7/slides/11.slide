@@ -2,7 +2,7 @@
     <Box style={{ width: 1160, height: 600, flexDirection: 'column' }}>
 
         <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>附录 B · 双创加分具体内容（+2）</Text>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1F6E4E', letterSpacing: 0.4 }}>08 · 双创画像、收入与成本</Text>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>04-product-analysis.md · 竞品 / 画像 / 收入 / 成本</Text>
         </Box>
         <Box style={{ height: 1, background: '#D6E0DB', marginTop: 6 }} />
@@ -120,7 +120,7 @@
 
         <Box style={{ height: 20, marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 14, color: '#5E7168' }}>WeightMate AI · 健康管理智能体</Text>
-            <Text style={{ fontSize: 14, color: '#5E7168' }}>附录 B · 双创加分具体内容（不计入 5 分钟）</Text>
+            <Text style={{ fontSize: 14, color: '#5E7168' }}>11 / 12</Text>
         </Box>
 
     </Box>
