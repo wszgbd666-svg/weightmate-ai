@@ -120,6 +120,30 @@ class ChatLog(SQLModel, table=True):
     created_at: datetime = SQLField(default_factory=now)
 
 
+class UserDocument(SQLModel, table=True):
+    """A private document uploaded by one user (exam report, rehab plan, ...).
+
+    Only extracted text + chunks are stored (never public/static); every query
+    is scoped by user_id so other accounts can never list, read or search it.
+    """
+
+    __tablename__ = "user_documents"
+
+    id: int | None = SQLField(default=None, primary_key=True)
+    user_id: int = SQLField(foreign_key="users.id", index=True)
+    title: str = SQLField(default="", max_length=160)
+    kind: str = SQLField(default="other", max_length=24)
+    filename: str = SQLField(default="", max_length=200)
+    mime: str = SQLField(default="", max_length=100)
+    size_bytes: int = SQLField(default=0)
+    text_chars: int = SQLField(default=0)
+    chunks_count: int = SQLField(default=0)
+    text: str = SQLField(default="")
+    chunks_json: str = SQLField(default="[]")
+    created_at: datetime = SQLField(default_factory=now)
+    updated_at: datetime = SQLField(default_factory=now)
+
+
 class ClientDiag(SQLModel, table=True):
     __tablename__ = "client_diags"
 

@@ -174,6 +174,6 @@ for the full audit, including the one environment blocker left (`next build`).
 
 - 在线演示：<https://app.zhinengzhuli.xyz/agent/>
 - 运行说明：`agent/README.md`
-- SDD 文档：`docs/sdd/01-spec.md`（规格说明书 F-01~F-48）、`02-design.md`（技术设计 v1.6）、`03-tasks.md`（任务清单）、`04-product-analysis.md`（竞品/画像/商业模式）、`05-accounts-sync-dashboard.md`（v1.5–v1.6 账号/同步/看板）、`06-tdd.md`（TDD 测试驱动开发与测试报告）、`08-voice-asr-reminders.md`（v1.5.2 服务端语音转写 + 原生本地提醒）、`09-docs-viewer.md`（v1.8 规范文档在线浏览）
+- SDD 文档：`docs/sdd/01-spec.md`（规格说明书 F-01~F-48）、`02-design.md`（技术设计 v1.6）、`03-tasks.md`（任务清单）、`04-product-analysis.md`（竞品/画像/商业模式）、`05-accounts-sync-dashboard.md`（v1.5–v1.6 账号/同步/看板）、`06-tdd.md`（TDD 测试驱动开发与测试报告）、`08-voice-asr-reminders.md`（v1.5.2 服务端语音转写 + 原生本地提醒）、`09-docs-viewer.md`（v1.8 规范文档在线浏览）、`10-private-files.md`（v1.9 私有资料上传与个性化回答）
 - 演示与答辩：`docs/demo-2min-script.md`（2 分钟演示脚本 + 录屏备用清单）、`docs/ppt/outline.md`（5 分钟讲稿与高频问答）
 - 汇报材料：`docs/ppt/`

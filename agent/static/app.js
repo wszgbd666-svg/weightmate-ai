@@ -52,6 +52,7 @@
     today_summary: '今日汇总',
     calculate_bmr: '计算代谢',
     search_knowledge: '知识库检索',
+    search_my_documents: '检索我的资料',
     web_search: '联网搜索',
     get_user_profile: '查询资料',
     update_user_profile: '更新资料',
@@ -1487,6 +1488,167 @@
     }
   }
 
+  // ------------------------------------------------------- private files
+
+  let pfFile = null;
+
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (v >= 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+    if (v >= 1024) return `${Math.round(v / 1024)} KB`;
+    return `${v} B`;
+  }
+
+  function setFileMsg(text, isError) {
+    const node = $('pf-msg');
+    if (!node) return;
+    node.textContent = text || '';
+    node.hidden = !text;
+    node.classList.toggle('err', !!isError);
+  }
+
+  function resetFilePicker() {
+    pfFile = null;
+    const input = $('pf-file');
+    if (input) input.value = '';
+    const picked = $('pf-picked');
+    if (picked) picked.textContent = '未选择文件';
+    const title = $('pf-title');
+    if (title) title.value = '';
+    const kind = $('pf-kind');
+    if (kind) kind.value = 'auto';
+  }
+
+  async function loadMyFiles() {
+    const list = $('pf-list');
+    const count = $('files-count');
+    if (!list) return;
+    if (!token) {
+      if (count) count.textContent = '登录后可用';
+      list.innerHTML = '<p class="kb-empty">登录后可上传并查看你的私有资料（每位用户独立）。</p>';
+      return;
+    }
+    try {
+      const resp = await api('api/files');
+      const data = await resp.json();
+      const files = data.files || [];
+      if (count) count.textContent = `${files.length} / ${data.max || 20} 份`;
+      if (!files.length) {
+        list.innerHTML = '<p class="kb-empty">还没有私有资料。上传体检报告或术后康复计划后，在对话里问「根据我的资料，下一步怎么做」。</p>';
+        return;
+      }
+      list.innerHTML = '';
+      files.forEach((f) => {
+        const card = el('article', 'file-card');
+        const top = el('div', 'file-card-top');
+        top.appendChild(el('span', 'doc-card-tag', f.kind_label || '私有资料'));
+        const when = f.created_at ? new Date(f.created_at).toLocaleDateString('zh-CN') : '';
+        top.appendChild(el('span', 'doc-card-meta', [fmtBytes(f.size_bytes), when].filter(Boolean).join(' · ')));
+        card.appendChild(top);
+        card.appendChild(el('h3', '', f.title || f.filename || '未命名资料'));
+        card.appendChild(
+          el('p', '', `${f.filename || ''} · ${f.text_chars || 0} 字 / ${f.chunks_count || 0} 段`)
+        );
+        const actions = el('div', 'file-card-actions');
+        const view = el('button', 'link-btn', '查看原文');
+        view.type = 'button';
+        view.onclick = () => void openFilePreview(f.id);
+        const del = el('button', 'link-btn danger', '删除');
+        del.type = 'button';
+        del.onclick = () => void deleteMyFile(f);
+        actions.appendChild(view);
+        actions.appendChild(del);
+        card.appendChild(actions);
+        list.appendChild(card);
+      });
+    } catch (e) {
+      list.innerHTML = `<p class="kb-empty">私有资料加载失败：${escHtml(e.message)}</p>`;
+    }
+  }
+
+  async function openFilePreview(id) {
+    const modal = $('docs-modal');
+    if (!modal) return;
+    const win = modal.querySelector('.modal-doc');
+    modal.hidden = false;
+    if (win) win.scrollTop = 0;
+    $('doc-title').textContent = '加载中…';
+    $('doc-group').textContent = '我的私有资料';
+    $('doc-meta').textContent = '';
+    $('doc-body').innerHTML = '<p class="kb-empty">读取资料中…</p>';
+    try {
+      const resp = await api(`api/files/${encodeURIComponent(id)}`);
+      const d = await resp.json();
+      if (!resp.ok) throw new Error(d.detail || '资料不存在');
+      $('doc-title').textContent = d.title || d.filename || '私有资料';
+      $('doc-group').textContent = d.kind_label || '私有资料';
+      const when = d.created_at ? new Date(d.created_at).toLocaleDateString('zh-CN') : '';
+      $('doc-meta').textContent = `${d.filename || ''} · ${d.text_chars || 0} 字 / ${d.chunks_count || 0} 段 · ${fmtBytes(d.size_bytes)}${when ? ` · 上传于 ${when}` : ''}`;
+      $('doc-body').innerHTML = `<div class="file-text">${escHtml(d.text || '')}</div>`;
+      if (win) win.scrollTop = 0;
+    } catch (e) {
+      $('doc-title').textContent = '资料加载失败';
+      $('doc-body').innerHTML = `<p class="kb-empty">${escHtml(e.message)}</p>`;
+    }
+  }
+
+  async function deleteMyFile(f) {
+    if (!f || !f.id) return;
+    if (!window.confirm(`删除私有资料《${f.title || f.filename}》？删除后智能体将不再引用它，且无法恢复。`)) return;
+    try {
+      await api(`api/files/${encodeURIComponent(f.id)}`, { method: 'DELETE' });
+      setFileMsg(`已删除《${f.title || f.filename}》。`);
+      await loadMyFiles();
+    } catch (e) {
+      setFileMsg(`删除失败：${e.message}`, true);
+    }
+  }
+
+  async function uploadMyFile() {
+    if (!token) {
+      openAuth('login', '请先登录后上传私有资料（每位用户的数据互相独立）。');
+      return;
+    }
+    if (!pfFile) {
+      setFileMsg('请先点击「选择文件」选择要上传的资料。', true);
+      $('pf-file').click();
+      return;
+    }
+    const btn = $('pf-upload');
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '解析中…';
+    setFileMsg('正在上传并解析文件（图片 OCR 可能需要几秒）…');
+    const fd = new FormData();
+    fd.append('file', pfFile);
+    fd.append('title', ($('pf-title').value || '').trim());
+    fd.append('kind', $('pf-kind').value || 'auto');
+    try {
+      const resp = await fetch(url('api/files'), {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.status === 401) {
+        expireAuth();
+        signedOutState();
+        openAuth('login', '登录已过期，请重新登录后再上传私有资料。');
+        return;
+      }
+      if (!resp.ok) throw new Error(data.detail || `上传失败（${resp.status}）`);
+      const f = data.file || {};
+      setFileMsg(`已解析并保存《${f.title}》（${f.kind_label || '私有资料'}，${f.text_chars || 0} 字 / ${f.chunks_count || 0} 段）。现在可以在对话里问「根据我上传的${f.kind_label || '资料'}，接下来几步怎么做」。`);
+      resetFilePicker();
+      await loadMyFiles();
+    } catch (e) {
+      setFileMsg(`上传失败：${e.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
   // ------------------------------------------------------------------ wiring
 
   function renderGreeting() {
@@ -1663,6 +1825,11 @@
     if (kcalSub) kcalSub.textContent = '–';
     const kbResults = $('kb-results');
     if (kbResults) kbResults.innerHTML = '<p class="kb-empty">登录后可检索知识库。</p>';
+    const filesCount = $('files-count');
+    if (filesCount) filesCount.textContent = '登录后可用';
+    const filesList = $('pf-list');
+    if (filesList) filesList.innerHTML = '<p class="kb-empty">登录后可上传并查看你的私有资料（每位用户独立）。</p>';
+    setFileMsg('');
   }
 
   async function applyAuth(data) {
@@ -1686,6 +1853,7 @@
     await loadReports();
     await loadSessions();
     void loadDashboard();
+    void loadMyFiles();
     els.hint.textContent = currentUser.isDemo
       ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
       : `已登录：${currentUser.displayName || currentUser.username}。数据保存在你的账号里，手机 App 登录同一账号即可同步。`;
@@ -1812,6 +1980,7 @@
     setupSpeechRecognition();
     setupMessageDelete();
     void loadDocs();
+    void loadMyFiles();
 
     try {
       const health = await fetch(url('api/health')).then((r) => r.json());
@@ -1842,6 +2011,7 @@
           await loadReports();
           await loadSessions();
           void loadDashboard();
+          void loadMyFiles();
           els.hint.textContent = currentUser.isDemo
             ? '当前为访客体验（demo 共享演示数据）。注册登录后，数据只属于你自己并可在手机上同步。'
             : `已登录：${currentUser.displayName || currentUser.username}。`;
@@ -1938,6 +2108,18 @@
   // docs viewer
   $('doc-close').addEventListener('click', closeDocModal);
   $('docs-modal').addEventListener('click', (e) => { if (e.target.id === 'docs-modal') closeDocModal(); });
+
+  // private files
+  $('pf-pick').addEventListener('click', () => {
+    if (!token) { openAuth('login', '请先登录后上传私有资料（每位用户独立）。'); return; }
+    $('pf-file').click();
+  });
+  $('pf-file').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    pfFile = f || null;
+    $('pf-picked').textContent = f ? `${f.name}（${fmtBytes(f.size)}）` : '未选择文件';
+  });
+  $('pf-upload').addEventListener('click', () => void uploadMyFile());
 
   void init();
 })();

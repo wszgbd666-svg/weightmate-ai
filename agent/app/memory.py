@@ -13,6 +13,7 @@ from typing import Any
 from sqlmodel import Session, select
 
 from .models import ChatLog, ChatSession, User, UserMemory, WeightLog, now
+from .private_docs import KIND_LABELS, list_user_docs
 from .tools import get_profile_row, local_tzinfo, today_local, user_tz_name
 
 HISTORY_LIMIT = 8
@@ -107,6 +108,18 @@ def context_block(session: Session, user: User) -> str:
         for item in reversed(memories):
             lines.append(f"  - [{item.kind}] {item.content}")
     lines.append(f"- 今天（用户本地日）：{today_local(tz_name).isoformat()}")
+    docs = list_user_docs(session, user.id, limit=10)
+    if docs:
+        lines.append("- 用户私有资料（仅本人可见，已解析原文；需要细节时调用 search_my_documents 检索）：")
+        for d in docs:
+            meta = f"  - 《{d.title}》[{KIND_LABELS.get(d.kind, d.kind)}] {d.text_chars} 字 / {d.chunks_count} 段"
+            if d.filename:
+                meta += f"（{d.filename}）"
+            lines.append(meta)
+        lines.append(
+            "  - 涉及体检指标、术后康复步骤、医生/康复师计划时，先调用 search_my_documents 查原文并注明《文件名》；"
+            "严格按资料原文给步骤与限制，不编造数值或诊断，不替代主诊医生意见；异常症状建议就医。"
+        )
     lines.append("- 以上是真实数据；资料缺失时不要假设，需要时先询问用户。")
     return "\n".join(lines)
 

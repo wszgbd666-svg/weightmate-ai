@@ -22,7 +22,7 @@
 - **白名单**：`_DOCS_CATALOG` 固定列出 `slug → 相对路径`，不使用任何用户输入拼路径；解析后再 `relative_to(root)` 二次校验，杜绝路径穿越。
 - **目录解析** `_docs_dir()`：优先 `DOCS_DIR` 环境变量 → `agent/../docs`（部署机 `/opt/weightmate-agent/docs`）→ `repo/docs`（本地仓库）。
 - **无需登录**：文档本身就是公开仓库内容；接口只读、无写入能力。图片与附件不通过该接口暴露。
-- 收录文档（11 篇）：`01-spec`、`02-design`、`03-tasks`、`04-product-analysis`、`05-accounts-sync-dashboard`、`06-tdd`、`07-rubric-selfcheck`、`08-voice-asr-reminders`、`demo-2min-script`、`ppt-outline`、`09-docs-viewer`（本文件）。
+- 收录文档（12 篇）：`01-spec`、`02-design`、`03-tasks`、`04-product-analysis`、`05-accounts-sync-dashboard`、`06-tdd`、`07-rubric-selfcheck`、`08-voice-asr-reminders`、`demo-2min-script`、`ppt-outline`、`09-docs-viewer`、`10-private-files`。
 
 ## 3. 前端交互
 
@@ -41,5 +41,5 @@
 ## 5. 验收
 
 - `pytest`：`test_docs.py` 4 项（列表公开且完整、逐篇可读且为 Markdown、TDD 内容与未知 slug 404、目录缺失降级），全量 **86 passed**。
-- 线上：`GET /agent/api/docs` 返回 11 篇；`GET /agent/api/docs/06-tdd` 200；未知 slug 404。
-- 浏览器（Edge + Playwright）：登录演示账号后 `/agent/` 文档区渲染 11 张卡片；点开「TDD 测试驱动开发与测试报告」弹窗渲染 5 张表 / 7 个二级标题 / 3 个代码块；`Esc` 关闭；切到 `01-spec` 渲染 13 张表；无 JS 报错。
+- 线上：`GET /agent/api/docs` 返回 12 篇；`GET /agent/api/docs/06-tdd` 200；未知 slug 404。
+- 浏览器（Edge + Playwright）：登录演示账号后 `/agent/` 文档区渲染 12 张卡片；点开「TDD 测试驱动开发与测试报告」弹窗渲染 5 张表 / 7 个二级标题 / 3 个代码块；`Esc` 关闭；切到 `01-spec` 渲染 13 张表；无 JS 报错。

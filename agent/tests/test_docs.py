@@ -18,6 +18,7 @@ EXPECTED_SLUGS = {
     "demo-2min-script",
     "ppt-outline",
     "09-docs-viewer",
+    "10-private-files",
 }
 
 

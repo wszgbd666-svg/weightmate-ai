@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -99,6 +99,20 @@ from .tools import (
     user_tz_name,
 )
 from .asr import ALLOWED_FORMATS, MAX_AUDIO_BYTES, AsrError, transcribe_audio
+from .private_docs import (
+    MAX_DOCS_PER_USER,
+    MAX_FILE_BYTES,
+    VALID_KINDS,
+    PrivateDocError,
+    count_user_docs,
+    create_user_doc,
+    delete_user_doc,
+    doc_meta,
+    extract_text,
+    get_user_doc,
+    infer_kind,
+    list_user_docs,
+)
 from .vision import VisionError, analyze_food_image, analyze_video_frames, read_b64
 
 logging.basicConfig(level=logging.INFO)
@@ -622,6 +636,13 @@ _DOCS_CATALOG: tuple[dict[str, str], ...] = (
         "group": "工程",
         "summary": "/api/docs 接口、白名单与安全、前端弹窗渲染与部署验收记录",
     },
+    {
+        "slug": "10-private-files",
+        "path": "sdd/10-private-files.md",
+        "title": "私有健康资料上传与个性化建议（每位用户独立）",
+        "group": "功能",
+        "summary": "PDF/Word/图片 OCR/文本解析、user_documents 隔离、search_my_documents 工具与提示词、测试与线上验证",
+    },
 )
 _DOC_BY_SLUG: dict[str, dict[str, str]] = {d["slug"]: d for d in _DOCS_CATALOG}
 
@@ -685,6 +706,96 @@ async def get_doc(slug: str) -> dict:
     meta = _doc_meta(d, fp)
     meta["markdown"] = fp.read_text(encoding="utf-8")
     return meta
+
+
+# ---------------------------------------------------------------------------
+# Private files: per-user uploads (exam reports, rehab plans, diet/plan docs)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/files")
+async def list_files(
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = list_user_docs(session, user.id)
+    return {
+        "files": [doc_meta(r) for r in rows],
+        "max": MAX_DOCS_PER_USER,
+        "max_bytes": MAX_FILE_BYTES,
+    }
+
+
+@app.post("/api/files", status_code=201)
+async def upload_file(
+    file: UploadFile = File(...),
+    title: str = Form(default=""),
+    kind: str = Form(default="auto"),
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Uploads a private document for the signed-in user and extracts its text.
+
+    Supported: PDF, Word (.docx), images (OCR), txt / md / csv / json; <= 10MB.
+    Files are stored as extracted text + chunks owned by this user only.
+    """
+    if count_user_docs(session, user.id) >= MAX_DOCS_PER_USER:
+        raise HTTPException(
+            status_code=400,
+            detail=f"最多保存 {MAX_DOCS_PER_USER} 份私有资料，请先删除不需要的资料",
+        )
+    kind = (kind or "auto").strip().lower()
+    if kind != "auto" and kind not in VALID_KINDS:
+        raise HTTPException(status_code=422, detail="资料类型不正确")
+    filename = (file.filename or "upload").strip()
+    content_type = (file.content_type or "").strip()
+    raw = await file.read(MAX_FILE_BYTES + 1)
+    try:
+        extracted = await extract_text(filename, content_type, raw)
+    except PrivateDocError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message) from exc
+
+    title = (title or "").strip()[:80]
+    if not title:
+        stem = filename.rsplit(".", 1)[0] if "." in filename else filename
+        title = (stem.strip()[:60] or "未命名资料")
+    final_kind = infer_kind(filename, title, extracted.text) if kind == "auto" else kind
+    row = create_user_doc(
+        session,
+        user.id,
+        title=title,
+        kind=final_kind,
+        filename=filename,
+        mime=content_type[:100],
+        size_bytes=len(raw),
+        text=extracted.text,
+    )
+    return {"ok": True, "file": doc_meta(row)}
+
+
+@app.get("/api/files/{doc_id}")
+async def get_file(
+    doc_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    row = get_user_doc(session, user.id, doc_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="资料不存在或已删除")
+    out = doc_meta(row)
+    out["text"] = row.text
+    return out
+
+
+@app.delete("/api/files/{doc_id}")
+async def delete_file(
+    doc_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    if not delete_user_doc(session, user.id, doc_id):
+        raise HTTPException(status_code=404, detail="资料不存在或已删除")
+    return {"ok": True, "id": doc_id}
 
 
 # ---------------------------------------------------------------------------

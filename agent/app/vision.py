@@ -196,3 +196,22 @@ def decode_data_url(value: str) -> tuple[str, str]:
 
 def read_b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode("ascii")
+
+
+OCR_PROMPT = """请把图片中的全部文字按原有顺序转写为纯文本。要求：
+- 保留标题、分节、项目符号、数值与单位（如 mmol/L、mmHg、kg、次/日）；
+- 表格用「|」分隔各列，每行一条；
+- 看不清的字用「[看不清]」标注，不要猜测或编造；
+- 只输出转写文字，不要解释、不要总结。"""
+
+
+async def ocr_image(b64: str, mime: str) -> str:
+    """Transcribes text from an uploaded image (private documents, not food)."""
+    text = await _vision_chat(
+        [
+            {"type": "image_url", "image_url": _image_url(b64, mime)},
+            {"type": "text", "text": OCR_PROMPT},
+        ],
+        max_tokens=1800,
+    )
+    return text.strip()

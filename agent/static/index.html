@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png?v=20261218a" />
   <link rel="shortcut icon" href="static/favicon.ico?v=20261218a" />
   <link rel="apple-touch-icon" sizes="180x180" href="static/apple-touch-icon.png?v=20261218a" />
-  <link rel="stylesheet" href="static/style.css?v=20261222a" />
+  <link rel="stylesheet" href="static/style.css?v=20261223a" />
 </head>
 <body>
   <!-- Inline icon sprite: crisp at any DPI, no emoji/font dependency -->
@@ -113,6 +113,7 @@
         <a href="/#features">产品功能</a>
         <a href="/wellness">养生功法</a>
         <a href="#docs">规范文档</a>
+        <a href="#files">我的资料</a>
         <a href="/agent/" class="active" aria-current="page">智能体</a>
         <a href="/#faq">常见问题</a>
       </nav>
@@ -210,6 +211,7 @@
           <button class="chip" data-text="我偏寒湿体质，适合练什么功法？">体质与功法</button>
           <button class="chip" data-text="算一下我的基础代谢：男 30 岁 175cm 72kg 轻度活动">算基础代谢</button>
           <button class="chip" data-text="今天吃了多少？">今日汇总</button>
+          <button class="chip" data-text="根据我上传的私有资料，给我下一步建议">按我的资料</button>
         </div>
 
         <div class="input-row">
@@ -380,6 +382,44 @@
           </div>
           <div id="kcal-chart" class="chart-box"><p class="dash-empty">登录后查看每日热量。</p></div>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= my files -->
+  <section class="files-section" id="files">
+    <div class="container">
+      <div class="section-bar">
+        <div class="section-bar-title">
+          <span class="eyebrow">我的私有资料</span>
+          <h2>上传体检报告 / 术后康复计划，让智能体按它给下一步建议</h2>
+        </div>
+        <div class="section-actions">
+          <span id="files-count" class="files-count">登录后可用</span>
+        </div>
+      </div>
+      <p class="files-lead">资料只属于当前登录账号（其他账号看不到、搜不到）；支持 PDF、Word(.docx)、图片（OCR）、txt / md / csv / json，单份 ≤ 10MB。上传后直接在对话里问「根据我上传的术后康复计划，接下来几步怎么做」。</p>
+      <div class="file-upload-bar">
+        <input id="pf-file" type="file" accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,image/png,image/jpeg,image/webp" hidden />
+        <button id="pf-pick" class="btn-outline" type="button">
+          <svg class="ico-xs"><use href="#i-plus" /></svg>
+          <span>选择文件</span>
+        </button>
+        <span id="pf-picked" class="pf-picked">未选择文件</span>
+        <select id="pf-kind" class="pf-select" title="资料类型" aria-label="资料类型">
+          <option value="auto">自动识别类型</option>
+          <option value="report">体检 / 医疗报告</option>
+          <option value="rehab">术后康复</option>
+          <option value="diet">饮食方案</option>
+          <option value="plan">训练计划</option>
+          <option value="other">其他资料</option>
+        </select>
+        <input id="pf-title" class="pf-title" type="text" maxlength="80" placeholder="资料名称（可选，如 2026 体检报告）" autocomplete="off" />
+        <button id="pf-upload" class="btn-nav pf-upload-btn" type="button">上传并解析</button>
+      </div>
+      <p id="pf-msg" class="pf-msg" hidden></p>
+      <div id="pf-list" class="files-grid">
+        <p class="kb-empty">登录后可上传并查看你的私有资料（每位用户独立）。</p>
       </div>
     </div>
   </section>
@@ -607,6 +647,6 @@
     </div>
   </div>
 
-  <script src="static/app.js?v=20261222a"></script>
+  <script src="static/app.js?v=20261223a"></script>
 </body>
 </html>

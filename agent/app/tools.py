@@ -228,6 +228,11 @@ class SearchKnowledgeArgs(_Args):
     k: int = Field(default=3, ge=1, le=5)
 
 
+class SearchMyDocsArgs(_Args):
+    query: str = Field(min_length=1, max_length=200)
+    k: int = Field(default=4, ge=1, le=6)
+
+
 class WeightHistoryArgs(_Args):
     days: int = Field(default=7, ge=1, le=365)
 
@@ -389,6 +394,12 @@ def _search_knowledge(session: Session, user_id: int, a: SearchKnowledgeArgs) ->
     if meta["low_confidence"]:
         result["note"] = "知识库没有找到足够相关的条目：请直接说明知识库未覆盖、不确定，不要编造来源。涉及疾病、用药或异常指标时建议就医。"
     return result
+
+
+def _search_my_documents(session: Session, user_id: int, a: SearchMyDocsArgs) -> dict[str, Any]:
+    from .private_docs import search_user_docs
+
+    return search_user_docs(session, user_id, a.query, k=a.k)
 
 
 def _get_user_profile(session: Session, user_id: int, _a: EmptyArgs) -> dict[str, Any]:
@@ -728,6 +739,7 @@ _TOOLS: dict[str, tuple[type[BaseModel], Callable[[Session, int, Any], dict[str,
     "today_summary": (EmptyArgs, _today_summary),
     "calculate_bmr": (BmrArgs, _calculate_bmr),
     "search_knowledge": (SearchKnowledgeArgs, _search_knowledge),
+    "search_my_documents": (SearchMyDocsArgs, _search_my_documents),
     "get_user_profile": (EmptyArgs, _get_user_profile),
     "update_user_profile": (UpdateProfileArgs, _update_user_profile),
     "get_weight_history": (WeightHistoryArgs, _get_weight_history),
@@ -793,6 +805,14 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "search_knowledge",
         "检索 WeightMate 知识库（营养、运动、中医体质、养生功法、日常管理、安全边界）。回答专业问题前先检索；返回 low_confidence=true 时不得编造来源。",
         {"query": {"type": "string"}, "k": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3}},
+        ["query"],
+    ),
+    _schema(
+        "search_my_documents",
+        "检索当前用户本人上传的私有资料（体检报告、术后康复计划、饮食/训练方案等）。"
+        "当用户提到「我的报告 / 体检 / 手术后康复 / 根据我上传的资料」或需要依据个人医疗/康复文件回答时，必须先调用；"
+        "只返回当前用户自己的资料片段，回答需注明《文件名》，不得编造资料中没有的数值或诊断。",
+        {"query": {"type": "string"}, "k": {"type": "integer", "minimum": 1, "maximum": 6, "default": 4}},
         ["query"],
     ),
     _schema("get_user_profile", "查询用户资料（性别、年龄、身高、活动量、目标体重、目标类型、时区）及 BMI / 能量估算。"),
