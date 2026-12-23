@@ -42,13 +42,13 @@ Next.js operations console, and a Supabase backend with Row Level Security.
 
 | Branch | Content |
 | --- | --- |
-| `main` | Initial delivery baseline (web site, admin, legacy `apps/mobile`, Supabase, agent v1.0) |
+| `main` | **Current delivery line**: web site, admin, `apps/mobile` **1.5.5 / versionCode 24** (same source as the shipped APK), Supabase, FastAPI agent (93 tests) |
 | `feat/agent-fastapi` | Original agent feature branch (merged into `main` via `e8e8778`) |
 | `feat/phase2-agent-core` | Agent v1.1: 14 validated tools, confirm-before-write, server-side memory, profile/report/exercise/steps/memory endpoints, RAG v1.1 |
 | `feat/phase3-ux-sync` | Agent v1.2: voice chain + TTS stop, editable photo estimate (`source=vision`), structured video analysis, daily-report panel, opt-in Supabase mirror |
-| `feat/mobile-1.3.2` | **Latest App source (1.3.2)**: wellness tab, notification diagnostics, Android native step counter (`android/` tracked), opt-in step sync to the agent (`EXPO_PUBLIC_AGENT_URL`), 11 new unit tests. History rewritten to drop a previously committed `.env` (only public Supabase keys, now ignored). |
+| `feat/mobile-1.3.2` | Earlier App source (1.3.2), kept for history: wellness tab, notification diagnostics, Android native step counter, opt-in step sync to the agent. |
 
-> The newest mobile source lives on `feat/mobile-1.3.2` as a standalone Expo project (the `apps/mobile` folder on `main` is the pre-split version kept for the original CI build).
+> `apps/mobile` on `main` is synced with the standalone project that produced the 1.5.5 APK (server-side voice ASR, native AlarmManager reminders, long-press chat delete). Native Android sources (`android/`, Kotlin modules) stay local and git-ignored, as before.
 
 ## 2. Repository layout
 
