@@ -1,14 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { getAgentConfig } from './agent';
 
 /**
- * Local reminders only — no server, no push token, so this works in Expo Go and
- * in a plain APK alike. Everything is scheduled on the device.
+ * Local reminders on Android through the native `Reminder` module
+ * (AlarmManager + manifest receiver). The receiver posts the notification
+ * itself, so reminders work offline, while the app is backgrounded or killed,
+ * and do not depend on expo-notifications' JS handler or Google services.
  */
 
-const WEIGH_REMINDER_ID = 'weigh-daily';
-const LOG_REMINDER_ID = 'log-daily';
+const WEIGH_REMINDER_ID = 'weigh';
+const LOG_REMINDER_ID = 'log';
+const NIGHTLY_REMINDER_ID = 'nightly';
+const TEST_REMINDER_ID = 'test';
+const NIGHTLY_HOUR = 21;
+const TEST_DELAY_MS = 3000;
 
 export interface ReminderSettings {
   weigh: boolean;
@@ -24,70 +32,98 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   weighHour: 8,
   log: false,
   logHour: 20,
-  nightly: false,
+  // On by default: the nightly summary is the one reminder that carries real
+  // value (today's numbers + one suggestion), and the product promises it.
+  nightly: true,
 };
 
-const NIGHTLY_REMINDER_ID = 'nightly-summary';
-const NIGHTLY_HOUR = 21;
+interface NativeScheduled {
+  id: string;
+  repeat: boolean;
+  hour: number;
+  minute: number;
+  at: number;
+}
 
-/** Foreground presentation: show it even when the app is open. */
+interface NativeReminderStatus {
+  permission: boolean;
+  lastFiredOk: boolean;
+  lastFiredAt: number;
+  lastFiredId: string | null;
+  exactAllowed: boolean;
+  channelImportance: number;
+  scheduled: NativeScheduled[];
+}
+
+interface ReminderNative {
+  scheduleDaily(id: string, hour: number, minute: number, title: string, body: string): Promise<number>;
+  scheduleOnce(id: string, delayMs: number, title: string, body: string): Promise<number>;
+  cancel(id: string): Promise<boolean>;
+  getStatus(): Promise<NativeReminderStatus>;
+  triggerOverdue?(): void;
+  openExactAlarmSettings?(): Promise<boolean>;
+  openAppSettings?(): Promise<boolean>;
+}
+
+function nativeReminder(): ReminderNative | null {
+  if (Platform.OS !== 'android') return null;
+  const mod = (NativeModules as { Reminder?: Partial<ReminderNative> }).Reminder;
+  if (!mod || typeof mod.scheduleDaily !== 'function') return null;
+  return mod as ReminderNative;
+}
+
+/** Kept for callers that used the expo-notifications handler; native posting needs none. */
 export function configureNotificationHandler(): void {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
-  });
+  // no-op: ReminderReceiver posts notifications directly
+}
+
+async function runtimePermissionGranted(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
+    const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (!perm) return true;
+    try {
+      return await PermissionsAndroid.check(perm);
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function ensurePermission(): Promise<boolean> {
-  // The channel must exist before the system permission prompt on Android, or the
-  // notification silently fails to display even when permission is granted.
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('reminders', {
-      name: 'Reminders',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#3DDC97',
-    });
+  if (Platform.OS !== 'android') return false;
+  if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
+    const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (perm) {
+      const has = await PermissionsAndroid.check(perm).catch(() => false);
+      if (!has) {
+        const result = await PermissionsAndroid.request(perm, {
+          title: '通知权限',
+          message: '用于每晚 21:00 的小结提醒，以及体重、饮食记录提醒。',
+          buttonPositive: '允许',
+          buttonNegative: '不允许',
+        });
+        if (result !== PermissionsAndroid.RESULTS.GRANTED) return false;
+      }
+    }
   }
-
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  if (!current.canAskAgain) return false;
-
-  const asked = await Notifications.requestPermissionsAsync();
-  return asked.granted;
-}
-
-async function cancelById(id: string): Promise<void> {
+  const mod = nativeReminder();
+  if (!mod) return false;
   try {
-    await Notifications.cancelScheduledNotificationAsync(id);
+    const status = await mod.getStatus();
+    return status.permission;
   } catch {
-    // Not scheduled yet — nothing to cancel.
+    return false;
   }
 }
 
-async function scheduleDaily(
-  id: string,
-  hour: number,
-  title: string,
-  body: string,
-): Promise<void> {
-  await cancelById(id);
-  await Notifications.scheduleNotificationAsync({
-    identifier: id,
-    content: { title, body, sound: false },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour,
-      minute: 0,
-      channelId: 'reminders',
-    },
-  });
+async function safeCancel(mod: ReminderNative, id: string): Promise<void> {
+  try {
+    await mod.cancel(id);
+  } catch {
+    // nothing scheduled — ignore
+  }
 }
 
 /**
@@ -105,51 +141,36 @@ export async function applyReminders(
     nightlyBody: string;
   },
 ): Promise<void> {
-  await cancelById(WEIGH_REMINDER_ID);
-  await cancelById(LOG_REMINDER_ID);
-  await cancelById(NIGHTLY_REMINDER_ID);
-
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('reminders', {
-      name: 'Reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-
+  const mod = nativeReminder();
+  if (!mod) return;
+  await Promise.all([
+    safeCancel(mod, WEIGH_REMINDER_ID),
+    safeCancel(mod, LOG_REMINDER_ID),
+    safeCancel(mod, NIGHTLY_REMINDER_ID),
+  ]);
   if (settings.weigh) {
-    await scheduleDaily(WEIGH_REMINDER_ID, settings.weighHour, copy.weighTitle, copy.weighBody);
+    await mod.scheduleDaily(WEIGH_REMINDER_ID, settings.weighHour, 0, copy.weighTitle, copy.weighBody);
   }
   if (settings.log) {
-    await scheduleDaily(LOG_REMINDER_ID, settings.logHour, copy.logTitle, copy.logBody);
+    await mod.scheduleDaily(LOG_REMINDER_ID, settings.logHour, 0, copy.logTitle, copy.logBody);
   }
   if (settings.nightly) {
-    await scheduleDaily(
-      NIGHTLY_REMINDER_ID,
-      NIGHTLY_HOUR,
-      copy.nightlyTitle,
-      copy.nightlyBody,
-    );
+    await mod.scheduleDaily(NIGHTLY_REMINDER_ID, NIGHTLY_HOUR, 0, copy.nightlyTitle, copy.nightlyBody);
   }
 }
 
-/** Debug helper: fire a reminder in 5 seconds so the setup can be verified. */
+/** Fires a test notification after a short delay to verify the whole alarm path. */
 export async function sendTestReminder(title: string, body: string): Promise<void> {
-  await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: false },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: 5,
-      channelId: 'reminders',
-    },
-  });
+  const mod = nativeReminder();
+  if (!mod) throw new Error('reminder_unavailable');
+  await mod.scheduleOnce(TEST_REMINDER_ID, TEST_DELAY_MS, title, body);
 }
 
 /* ---------------------------------------------------------------------------
  * Nightly summary
  *
  * The body is rebuilt from today's records whenever the app has fresh data, so
- * the 21:00 notification reflects the real day instead of a generic nudge. This
- * needs no server and no push credentials — only the local scheduler.
+ * the 21:00 notification reflects the real day instead of a generic nudge.
  */
 
 export interface NightlySummary {
@@ -189,15 +210,164 @@ export async function refreshNightlyReminder(
   title: string,
 ): Promise<void> {
   try {
+    const mod = nativeReminder();
+    if (!mod) return;
+    // Catch up anything the OS missed while the app was closed / force-stopped.
+    try {
+      mod.triggerOverdue?.();
+    } catch {
+      // best effort
+    }
     const raw = await AsyncStorage.getItem(REMINDER_STORAGE_KEY);
     const settings: ReminderSettings = raw
       ? { ...DEFAULT_REMINDERS, ...(JSON.parse(raw) as Partial<ReminderSettings>) }
       : DEFAULT_REMINDERS;
-    if (!settings.nightly) return;
-
-    await cancelById(NIGHTLY_REMINDER_ID);
-    await scheduleDaily(NIGHTLY_REMINDER_ID, NIGHTLY_HOUR, title, buildNightlyBody(summary));
+    if (!settings.nightly) {
+      await safeCancel(mod, NIGHTLY_REMINDER_ID);
+      return;
+    }
+    const permitted = await ensurePermission();
+    if (!permitted) return;
+    await mod.scheduleDaily(NIGHTLY_REMINDER_ID, NIGHTLY_HOUR, 0, title, buildNightlyBody(summary));
+    void reportReminderDiagnostics();
   } catch {
     // A scheduling failure must never surface to the user.
+  }
+}
+
+export interface ReminderDiagnostics {
+  permission: 'granted' | 'denied' | 'undetermined';
+  /** HH:MM of the nightly schedule if one is queued, else null. */
+  nightly: string | null;
+  /** Number of queued daily reminders (not counting a pending test). */
+  count: number;
+  lastFiredAt: number | null;
+  lastFiredOk: boolean | null;
+  exactAllowed: boolean;
+  channelImportance: number;
+  nextAt: number | null;
+}
+
+/** Read back what the OS has actually queued — shown in Profile so "nothing happens" is debuggable. */
+export async function getReminderDiagnostics(): Promise<ReminderDiagnostics> {
+  const empty: ReminderDiagnostics = {
+    permission: 'undetermined',
+    nightly: null,
+    count: 0,
+    lastFiredAt: null,
+    lastFiredOk: null,
+    exactAllowed: false,
+    channelImportance: -1,
+    nextAt: null,
+  };
+  const mod = nativeReminder();
+  if (!mod) return empty;
+  try {
+    const [status, runtimeOk] = await Promise.all([mod.getStatus(), runtimePermissionGranted()]);
+    const daily = status.scheduled.filter((item) => item.repeat);
+    const night = daily.find((item) => item.id === NIGHTLY_REMINDER_ID) ?? null;
+    return {
+      permission: runtimeOk && status.permission ? 'granted' : 'undetermined',
+      nightly: night
+        ? `${String(night.hour).padStart(2, '0')}:${String(night.minute).padStart(2, '0')}`
+        : null,
+      count: daily.length,
+      lastFiredAt: status.lastFiredAt > 0 ? status.lastFiredAt : null,
+      lastFiredOk: status.lastFiredAt > 0 ? status.lastFiredOk : null,
+      exactAllowed: status.exactAllowed,
+      channelImportance: status.channelImportance,
+      nextAt: night ? night.at : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/** Opens the system screen for granting exact-alarm permission (Android 12+). */
+export async function openExactAlarmSettings(): Promise<boolean> {
+  const mod = nativeReminder();
+  if (!mod || typeof mod.openExactAlarmSettings !== 'function') return false;
+  try {
+    return await mod.openExactAlarmSettings();
+  } catch {
+    return false;
+  }
+}
+
+/** Opens this app's system settings page so autostart / battery / notifications can be allowed. */
+export async function openAppSettings(): Promise<boolean> {
+  const mod = nativeReminder();
+  if (!mod || typeof mod.openAppSettings !== 'function') return false;
+  try {
+    return await mod.openAppSettings();
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Diagnostics report
+ *
+ * Sends the reminder state (scheduled alarms, last-fired flag, permissions,
+ * Android/OEM info) to the agent backend so delivery problems can be diagnosed
+ * without needing the phone. Contains no personal data — only reminder state.
+ */
+
+let lastReportAt = 0;
+
+async function collectReminderReport(): Promise<Record<string, unknown> | null> {
+  const mod = nativeReminder();
+  if (!mod) return null;
+  let status: NativeReminderStatus | null = null;
+  try {
+    status = await mod.getStatus();
+  } catch {
+    status = null;
+  }
+  let rawStored: string | null = null;
+  try {
+    rawStored = await AsyncStorage.getItem(REMINDER_STORAGE_KEY);
+  } catch {
+    rawStored = null;
+  }
+  let runtimeGranted: boolean | null = null;
+  if (Platform.OS === 'android' && typeof Platform.Version === 'number') {
+    if (Platform.Version >= 33) {
+      const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+      runtimeGranted = perm ? await PermissionsAndroid.check(perm).catch(() => false) : null;
+    } else {
+      runtimeGranted = true;
+    }
+  }
+  return {
+    ts: Date.now(),
+    appVersion: Constants.expoConfig?.version ?? null,
+    android: String(Platform.Version),
+    brand: Device.brand ?? null,
+    model: Device.modelName ?? null,
+    osVersion: Device.osVersion ?? null,
+    runtimeGranted,
+    rawStoredSettings: rawStored,
+    status,
+  };
+}
+
+/** Fire-and-forget; throttled to once per 10 minutes unless `force`. */
+export async function reportReminderDiagnostics(force = false): Promise<void> {
+  const now = Date.now();
+  if (!force && now - lastReportAt < 10 * 60 * 1000) return;
+  lastReportAt = now;
+  try {
+    const cfg = getAgentConfig();
+    if (!cfg) return;
+    const payload = await collectReminderReport();
+    if (!payload) return;
+    await fetch(`${cfg.baseUrl}/api/diag/client`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'reminder', payload }),
+    });
+  } catch {
+    // diagnostics must never affect normal use
   }
 }

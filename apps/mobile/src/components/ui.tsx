@@ -189,6 +189,7 @@ export function TextField({
   maxLength,
   autoCapitalize,
   autoCorrect,
+  secureTextEntry,
   style,
 }: {
   label?: string;
@@ -204,6 +205,7 @@ export function TextField({
   /** Email fields need 'none' so the keyboard stops capitalising the first letter. */
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   autoCorrect?: boolean;
+  secureTextEntry?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { c, radius, spacing } = useTheme();
@@ -234,6 +236,7 @@ export function TextField({
           maxLength={maxLength}
           autoCapitalize={autoCapitalize}
           autoCorrect={autoCorrect}
+          secureTextEntry={secureTextEntry}
           style={{
             flex: 1,
             paddingVertical: spacing.md,

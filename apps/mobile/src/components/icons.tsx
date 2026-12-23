@@ -159,3 +159,17 @@ export function LockIcon({ size = 16, color }: IconProps) {
     </Svg>
   );
 }
+
+export function WellnessIcon({ size = 24, color, filled = false }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M4 20c0-8 5-14 15-15 1 10-4 16-15 15Z"
+        {...stroke(color, filled ? 2.2 : 1.8)}
+        fill={filled ? color : 'none'}
+        fillOpacity={filled ? 0.12 : 0}
+      />
+      <Path d="M4 20c3-5 7-8 12-10" {...stroke(color, 1.5)} />
+    </Svg>
+  );
+}

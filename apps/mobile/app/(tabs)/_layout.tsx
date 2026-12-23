@@ -1,7 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 import { Platform } from 'react-native';
-import { AnalyticsIcon, CoachIcon, HomeIcon, ProfileIcon, RecordIcon } from '../../src/components/icons';
+import { AnalyticsIcon, CoachIcon, HomeIcon, ProfileIcon, RecordIcon, WellnessIcon } from '../../src/components/icons';
 import { useI18n } from '../../src/i18n';
 import { useApp } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme';
@@ -57,6 +57,13 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.coach'),
           tabBarIcon: ({ color, focused }) => <CoachIcon color={color} filled={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="wellness"
+        options={{
+          title: '养生',
+          tabBarIcon: ({ color, focused }) => <WellnessIcon color={color} filled={focused} />,
         }}
       />
       <Tabs.Screen

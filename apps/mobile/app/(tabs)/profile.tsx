@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Switch, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, Switch, Text, View } from 'react-native';
 import { ChevronIcon, LockIcon } from '../../src/components/icons';
 import { Banner, Button, Card, Divider, Row, Screen, SectionHeader, Segmented, TextField } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n';
@@ -12,10 +12,22 @@ import {
   DEFAULT_REMINDERS,
   applyReminders,
   ensurePermission,
+  getReminderDiagnostics,
+  openAppSettings,
+  openExactAlarmSettings,
+  reportReminderDiagnostics,
   sendTestReminder,
+  type ReminderDiagnostics,
   type ReminderSettings,
 } from '../../src/lib/notifications';
 import { exportCsv } from '../../src/lib/export';
+import {
+  getAgentConfig,
+  loadAgentAccount,
+  loginAgentAccount,
+  logoutAgentAccount,
+  type AgentAccount,
+} from '../../src/lib/agent';
 import { activityKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -36,6 +48,19 @@ export default function ProfileScreen() {
   const [nameSaved, setNameSaved] = useState(false);
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
   const [reminderError, setReminderError] = useState<string | null>(null);
+  const [diag, setDiag] = useState<ReminderDiagnostics | null>(null);
+  const [agentAccount, setAgentAccount] = useState<AgentAccount | null>(null);
+  const [agentUser, setAgentUser] = useState('');
+  const [agentPass, setAgentPass] = useState('');
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentErr, setAgentErr] = useState<string | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const agentConfigured = getAgentConfig() !== null;
+
+  useEffect(() => {
+    void loadAgentAccount().then(setAgentAccount);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -57,6 +82,21 @@ export default function ProfileScreen() {
     nightlyBody: t('profile.nightlyReminderBody'),
   };
 
+  useEffect(() => {
+    void getReminderDiagnostics().then((d) => {
+      setDiag(d);
+      void reportReminderDiagnostics(true);
+    });
+  }, [reminders]);
+
+  // Refresh diagnostics when coming back from system settings / a test notification.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void getReminderDiagnostics().then((d) => setDiag(d));
+    });
+    return () => sub.remove();
+  }, []);
+
   const toggleReminder = async (key: 'weigh' | 'log' | 'nightly', value: boolean) => {
     setReminderError(null);
     if (value) {
@@ -68,8 +108,59 @@ export default function ProfileScreen() {
     }
     const next = { ...reminders, [key]: value };
     setReminders(next);
-    await AsyncStorage.setItem(REMINDER_KEY, JSON.stringify(next));
-    await applyReminders(next, reminderCopy);
+    try {
+      await AsyncStorage.setItem(REMINDER_KEY, JSON.stringify(next));
+      await applyReminders(next, reminderCopy);
+    } catch {
+      setReminderError('保存提醒设置失败，请再切换一次');
+    }
+    setDiag(await getReminderDiagnostics());
+  };
+
+  const handleAgentLogin = async () => {
+    setAgentErr(null);
+    setAgentBusy(true);
+    try {
+      const result = await loginAgentAccount(agentUser, agentPass);
+      if (!result.ok) {
+        setAgentErr(result.error ?? '登录失败，请检查用户名和密码');
+        return;
+      }
+      setAgentAccount({
+        username: result.username ?? agentUser.trim().toLowerCase(),
+        password: agentPass,
+        displayName: result.displayName,
+      });
+      setAgentPass('');
+      void app.syncNow();
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setSyncMsg(null);
+    setSyncBusy(true);
+    try {
+      const result = await app.syncNow();
+      if (result.ok) {
+        setSyncMsg(`同步完成：本机 ${result.pushed ?? 0} 条已上传，拉取更新 ${result.pulled ?? 0} 条`);
+      } else if (result.skipped) {
+        setSyncMsg('请先登录同步账号');
+      } else {
+        setSyncMsg(result.error ?? '同步失败，请稍后重试');
+      }
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const handleAgentLogout = async () => {
+    await logoutAgentAccount();
+    setAgentAccount(null);
+    setAgentUser('');
+    setAgentPass('');
+    setAgentErr(null);
   };
 
   const age = ageFromBirthDate(app.profile?.birthDate ?? null);
@@ -271,18 +362,143 @@ export default function ProfileScreen() {
         <Pressable
           onPress={() =>
             void (async () => {
+              setReminderError(null);
               const granted = await ensurePermission();
               if (!granted) {
                 setReminderError(t('profile.reminderDenied'));
                 return;
               }
-              await sendTestReminder(t('profile.weighReminderTitle'), t('profile.testReminderBody'));
+              try {
+                await sendTestReminder(t('profile.weighReminderTitle'), t('profile.testReminderBody'));
+              } catch {
+                setReminderError('测试通知排定失败');
+                return;
+              }
               Alert.alert(t('profile.testReminder'), t('profile.testSent'));
+              setTimeout(() => {
+                void getReminderDiagnostics().then((d) => {
+                  setDiag(d);
+                  void reportReminderDiagnostics(true);
+                });
+              }, 4200);
             })()
           }
         >
           <Text style={{ color: c.accent, fontSize: 13 }}>{t('profile.testReminder')}</Text>
         </Pressable>
+        {diag ? (
+          <View style={{ gap: 3, marginTop: 4 }}>
+            <Text style={{ color: diag.permission === 'granted' ? c.textTertiary : c.warning, fontSize: 11 }}>
+              {`通知权限：${diag.permission === 'granted' ? '已授予' : diag.permission === 'denied' ? '被拒绝' : '未授权（系统设置里打开通知权限）'} · 系统已排定 ${diag.count} 条本地提醒`}
+            </Text>
+            {reminders.nightly ? (
+              <Text style={{ color: diag.nightly ? c.textTertiary : c.warning, fontSize: 11 }}>
+                {diag.nightly
+                  ? `每晚小结已排定：每天 ${diag.nightly}${diag.nextAt ? `（下次 ${new Date(diag.nextAt).toLocaleString()}）` : ''}`
+                  : '每晚小结尚未排定，请把开关关掉再打开一次'}
+              </Text>
+            ) : null}
+            {diag.lastFiredAt ? (
+              <Text style={{ color: diag.lastFiredOk ? c.textTertiary : c.warning, fontSize: 11 }}>
+                {`最近触发：${new Date(diag.lastFiredAt).toLocaleString()} ${diag.lastFiredOk ? '已发出通知' : '已触发但通知被系统拦截（检查通知总开关/勿扰/通知类别）'}`}
+              </Text>
+            ) : (
+              <Text style={{ color: c.textTertiary, fontSize: 11 }}>最近触发：暂无（点“发送测试通知”可验证整条链路）</Text>
+            )}
+            {!diag.exactAllowed ? (
+              <Pressable onPress={() => void openExactAlarmSettings()}>
+                <Text style={{ color: c.warning, fontSize: 11, textDecorationLine: 'underline' }}>
+                  {t('profile.exactAlarmHint')}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => void openAppSettings()} style={{ marginTop: 2 }}>
+              <Text style={{ color: c.accent, fontSize: 11, textDecorationLine: 'underline' }}>
+                {t('profile.bgSettingsHint')}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </Card>
+
+      <SectionHeader title="账号与云同步" />
+      <Card>
+        <Text style={{ color: c.textSecondary, fontSize: 12, lineHeight: 17 }}>
+          用与网页端相同的邮箱和密码登录后，手机上的饮食、体重、运动、步数会同步到你的账号，网页端 app.zhinengzhuli.xyz/agent/ 的记录也会拉取回手机；两边看到的是同一份数据。
+        </Text>
+        {!agentConfigured ? (
+          <Text style={{ color: c.warning, fontSize: 12, marginTop: spacing.sm }}>
+            未配置智能体服务地址，暂不可同步。
+          </Text>
+        ) : agentAccount ? (
+          <>
+            <Row style={{ marginTop: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.textTertiary, fontSize: 11 }}>已登录同步账号</Text>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>
+                  {agentAccount.displayName || agentAccount.username}
+                </Text>
+                <Text style={{ color: c.textTertiary, fontSize: 11 }}>
+                  @{agentAccount.username} · 饮食·体重·运动·步数 双向同步
+                </Text>
+              </View>
+              <Button label="退出同步" variant="secondary" full={false} onPress={() => void handleAgentLogout()} />
+            </Row>
+            <View style={{ marginTop: spacing.md }}>
+              <Button
+                label={syncBusy ? '同步中…' : '立即同步'}
+                variant="secondary"
+                loading={syncBusy}
+                onPress={() => void handleSyncNow()}
+              />
+            </View>
+            {syncMsg ? (
+              <Text style={{ color: c.textSecondary, fontSize: 11.5, marginTop: spacing.xs }}>{syncMsg}</Text>
+            ) : null}
+            {app.lastSyncAt ? (
+              <Text style={{ color: c.textTertiary, fontSize: 11, marginTop: spacing.xs }}>
+                上次同步：{new Date(app.lastSyncAt).toLocaleString()}
+              </Text>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
+              <TextField
+                label="邮箱"
+                value={agentUser}
+                onChangeText={setAgentUser}
+                placeholder="与网页端相同的邮箱，如 name@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={64}
+              />
+              <TextField
+                label="密码"
+                value={agentPass}
+                onChangeText={setAgentPass}
+                placeholder="至少 6 位"
+                secureTextEntry
+                autoCapitalize="none"
+                maxLength={64}
+              />
+            </View>
+            {agentErr ? (
+              <Text style={{ color: c.danger, fontSize: 12, marginTop: spacing.xs }}>{agentErr}</Text>
+            ) : null}
+            <View style={{ marginTop: spacing.md }}>
+              <Button
+                label={agentBusy ? '登录中…' : '登录并开启同步'}
+                disabled={agentBusy}
+                onPress={() => void handleAgentLogin()}
+              />
+            </View>
+            <Text style={{ color: c.textTertiary, fontSize: 11, marginTop: spacing.xs, lineHeight: 15 }}>
+              还没有账号？先在网页版 https://app.zhinengzhuli.xyz/agent/ 注册，再回到这里登录。
+            </Text>
+          </>
+        )}
       </Card>
 
       <SectionHeader title={t('profile.privacy')} />

@@ -9,8 +9,9 @@ import {
   type RangeKey,
 } from '@weightmate/shared';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { LegendDot, LineChart } from '../../src/components/charts';
 import {
   Banner,
@@ -30,6 +31,9 @@ import { useI18n } from '../../src/i18n';
 import { AIError, generateDailyInsight } from '../../src/lib/ai';
 import { buildCoachContext } from '../../src/lib/coachContext';
 import { refreshNightlyReminder } from '../../src/lib/notifications';
+import { useStepCount } from '../../src/lib/steps';
+import { syncTodaySteps } from '../../src/lib/agent';
+import { shouldSyncSteps } from '../../src/lib/agentSync';
 import { safetyKey } from '../../src/lib/labels';
 import { useApp } from '../../src/state/AppProvider';
 import { useDashboard } from '../../src/state/selectors';
@@ -170,6 +174,18 @@ export default function HomeScreen() {
     }
   };
 
+  const steps = useStepCount();
+  const stepSyncRef = useRef<{ steps: number; at: number } | null>(null);
+
+  // Optional: mirror today's step count to the AI agent (no-op unless EXPO_PUBLIC_AGENT_URL is set).
+  useEffect(() => {
+    if (!steps.ready || !steps.available || steps.steps <= 0) return;
+    const now = Date.now();
+    if (!shouldSyncSteps(stepSyncRef.current, steps.steps, now)) return;
+    stepSyncRef.current = { steps: steps.steps, at: now };
+    void syncTodaySteps(steps.steps);
+  }, [steps.ready, steps.available, steps.steps]);
+
   const nutritionRows = [
     { key: 'protein' as const, label: t('home.protein'), value: d.nutrition.proteinG, target: d.macros?.proteinG ?? null, color: c.series1 },
     { key: 'carbs' as const, label: t('home.carbs'), value: d.nutrition.carbsG, target: d.macros?.carbsG ?? null, color: c.series4 },
@@ -210,6 +226,57 @@ export default function HomeScreen() {
           </View>
         ) : null}
       </Row>
+
+      <Card style={{ gap: spacing.sm }}>
+        <Row style={{ alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textTertiary, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 }}>
+              今日步数
+            </Text>
+            <Row justify="flex-start" style={{ alignItems: 'baseline', gap: 5, marginTop: 3 }}>
+              <Text
+                style={{
+                  color: c.text,
+                  fontSize: 34,
+                  fontWeight: '800',
+                  letterSpacing: -0.8,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {steps.available ? (steps.ready ? steps.steps.toLocaleString() : '—') : '—'}
+              </Text>
+              <Text style={{ color: c.textTertiary, fontSize: 13 }}>步</Text>
+            </Row>
+            <Text style={{ color: c.textSecondary, fontSize: 12, marginTop: 3 }}>
+              {!steps.available
+                ? steps.status === 'no_native'
+                  ? '步数模块未加载，请安装最新版本'
+                  : steps.status === 'no_sensor'
+                    ? '这台设备没有计步传感器'
+                    : steps.status === 'permission'
+                      ? '未授权「身体活动」权限，去系统设置开启'
+                      : steps.status === 'loading'
+                        ? '正在读取步数…'
+                        : '读取步数失败，稍后重试'
+                : steps.steps >= 8000
+                  ? '已达标，今天走够了'
+                  : `还差 ${(8000 - steps.steps).toLocaleString()} 步到 8,000`}
+            </Text>
+          </View>
+          <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+            <StepRing
+              progress={steps.available ? steps.steps / 8000 : 0}
+              color={c.accent}
+              track={c.surfaceMuted}
+              size={56}
+              strokeWidth={6}
+            />
+            <Text style={{ position: 'absolute', color: c.text, fontSize: 12, fontWeight: '700' }}>
+              {steps.available ? `${Math.min(100, Math.round((steps.steps / 8000) * 100))}%` : '--'}
+            </Text>
+          </View>
+        </Row>
+      </Card>
 
       {d.flags.length > 0 ? (
         <Banner
@@ -614,5 +681,41 @@ export default function HomeScreen() {
 
       <View style={{ height: spacing.xl }} />
     </Screen>
+  );
+}
+
+function StepRing({
+  progress,
+  color,
+  track,
+  size = 56,
+  strokeWidth = 6,
+}: {
+  progress: number;
+  color: string;
+  track: string;
+  size?: number;
+  strokeWidth?: number;
+}) {
+  const r = (size - strokeWidth) / 2;
+  const len = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, progress));
+  const cxy = size / 2;
+  return (
+    <Svg width={size} height={size}>
+      <Circle cx={cxy} cy={cxy} r={r} stroke={track} strokeWidth={strokeWidth} fill="none" />
+      <Circle
+        cx={cxy}
+        cy={cxy}
+        r={r}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray={`${len} ${len}`}
+        strokeDashoffset={len * (1 - pct)}
+        transform={`rotate(-90 ${cxy} ${cxy})`}
+      />
+    </Svg>
   );
 }

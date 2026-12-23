@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeightMate AI",
     "slug": "weightmate-ai",
-    "version": "1.1.0",
+    "version": "1.5.5",
     "orientation": "portrait",
     "scheme": "weightmate",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,8 @@
         "NSPhotoLibraryUsageDescription": "WeightMate needs access to your photos so you can log a meal from an existing picture.",
         "NSHealthShareUsageDescription": "WeightMate reads steps, workouts, sleep and weight so your dashboard stays in sync.",
         "NSHealthUpdateUsageDescription": "WeightMate can save the weight and water you log back to Apple Health.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMotionUsageDescription": "WeightMate 读取步数，用于展示你今天走了多少步。"
       }
     },
     "android": {
@@ -34,9 +35,11 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_SLEEP",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ],
-      "versionCode": 11
+      "versionCode": 24
     },
     "plugins": [
       "expo-router",
@@ -56,7 +59,8 @@
           "backgroundColor": "#FFFFFF",
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false
