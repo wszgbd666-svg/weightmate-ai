@@ -267,6 +267,8 @@ export const zh = {
   'coach.deleteTitle': '删除这条对话？',
   'coach.deleteConfirm': '只删除这一条消息，删除后无法恢复。',
   'coach.deleteAction': '删除',
+  'coach.myDocs': '📄 上传体检报告 / 康复计划，按你的资料回答',
+  'coach.myDocsCount': '📄 已上传 {count} 份私有资料 · 点击管理',
   'coach.voiceFailed': '没听清，请再试一次',
 
   'profile.title': '我的',

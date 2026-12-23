@@ -269,6 +269,8 @@ export const en: Dict = {
   'coach.deleteTitle': 'Delete this message?',
   'coach.deleteConfirm': 'Only this message will be removed. This cannot be undone.',
   'coach.deleteAction': 'Delete',
+  'coach.myDocs': '📄 Upload a medical report / rehab plan for answers based on it',
+  'coach.myDocsCount': '📄 {count} private document(s) uploaded · tap to manage',
   'coach.voiceFailed': 'Did not catch that — please try again',
 
   'profile.title': 'Profile',

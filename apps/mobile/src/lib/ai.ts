@@ -32,6 +32,9 @@ export interface CoachContext {
   safetyFlags: string[];
   /** 'disabled' means the user opted out — every record array is empty by design. */
   dataSharing?: 'enabled' | 'disabled';
+  /** Condensed excerpts of the user's own uploaded documents (only when sharing is on). */
+  privateDocs?: { title: string; kind: string; excerpt: string }[];
+  privateDocsNote?: string;
 }
 
 interface FunctionError {

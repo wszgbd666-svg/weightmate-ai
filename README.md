@@ -42,13 +42,13 @@ Next.js operations console, and a Supabase backend with Row Level Security.
 
 | Branch | Content |
 | --- | --- |
-| `main` | **Current delivery line**: web site, admin, `apps/mobile` **1.5.5 / versionCode 24** (same source as the shipped APK), Supabase, FastAPI agent (93 tests) |
+| `main` | **Current delivery line**: web site, admin, `apps/mobile` **1.5.6 / versionCode 25** (same source as the shipped APK), Supabase, FastAPI agent (93 tests) |
 | `feat/agent-fastapi` | Original agent feature branch (merged into `main` via `e8e8778`) |
 | `feat/phase2-agent-core` | Agent v1.1: 14 validated tools, confirm-before-write, server-side memory, profile/report/exercise/steps/memory endpoints, RAG v1.1 |
 | `feat/phase3-ux-sync` | Agent v1.2: voice chain + TTS stop, editable photo estimate (`source=vision`), structured video analysis, daily-report panel, opt-in Supabase mirror |
 | `feat/mobile-1.3.2` | Earlier App source (1.3.2), kept for history: wellness tab, notification diagnostics, Android native step counter, opt-in step sync to the agent. |
 
-> `apps/mobile` on `main` is synced with the standalone project that produced the 1.5.5 APK (server-side voice ASR, native AlarmManager reminders, long-press chat delete). Native Android sources (`android/`, Kotlin modules) stay local and git-ignored, as before.
+> `apps/mobile` on `main` is synced with the standalone project that produced the 1.5.6 APK (server-side voice ASR, native AlarmManager reminders, long-press chat delete, per-user private documents upload + coach citation). Native Android sources (`android/`, Kotlin modules) stay local and git-ignored, as before.
 
 ## 2. Repository layout
 

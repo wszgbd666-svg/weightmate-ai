@@ -7,9 +7,9 @@
 | 对应设计 | `02-design.md` v1.6、`05-accounts-sync-dashboard.md` |
 | 最后更新 | 2026-12-17 |
 
-> 结论：项目按 **测试驱动** 方式迭代：每条规格先写可执行的 Given-When-Then 用例（红）→ 最小实现（绿）→ 重构并同步任务清单。自动化现状：**后端 pytest 82 passed / 17 个测试文件**；**App tsc 0 错误 + 4 套 61 passed**；GitHub Actions 在 `main` 最新提交上全部 success。
+> 结论：项目按 **测试驱动** 方式迭代：每条规格先写可执行的 Given-When-Then 用例（红）→ 最小实现（绿）→ 重构并同步任务清单。自动化现状：**后端 pytest 93 passed / 19 个测试文件**；**App tsc 0 错误 + 5 套 72 passed**；GitHub Actions 在 `main` 最新提交上全部 success。
 >
-> 增量说明（2026-12-22）：第 2 节表格为 v1.6 基线（74 例 / 14 文件）；此后新增 `test_asr.py`（4）、`test_chat_delete.py`（3）、`test_client_diag.py`（1），合计 **82 例 / 17 文件**。`tests/test_client_diag.py` 覆盖 App 提醒诊断上报：入库成功、超 8KB 拒绝 413、超限 429。
+> 增量说明（2026-12-23）：第 2 节表格为 v1.6 基线（74 例 / 14 文件）；此后新增 `test_asr.py`（4）、`test_chat_delete.py`（3）、`test_client_diag.py`（1）、`test_docs.py`（4，SDD/TDD 文档中心）、`test_private_files.py`（7，每用户私有资料上传/隔离/检索），合计 **93 例 / 19 文件**。`tests/test_client_diag.py` 覆盖 App 提醒诊断上报：入库成功、超 8KB 拒绝 413、超限 429；`tests/test_private_files.py` 覆盖未登录 401、类型/大小限制、PDF/DOCX/图片 OCR 解析与跨账号 404 隔离。
 
 ---
 
@@ -64,7 +64,7 @@
 
 ---
 
-## 3. App 自动化测试（61 用例）
+## 3. App 自动化测试（72 用例）
 
 运行（`D:\wm`）：
 
@@ -73,7 +73,8 @@ npx tsc --noEmit                                   # 0 errors
 npx tsx --test src/data/__tests__/contract.test.ts \
              src/data/__tests__/offlineQueue.test.ts \
              src/lib/__tests__/coachContext.test.ts \
-             src/lib/__tests__/agentSync.test.ts  # 61 passed
+             src/lib/__tests__/agentSync.test.ts \
+             src/lib/__tests__/myDocs.test.ts    # 72 passed（v1.5.6 新增 11 项）
 ```
 
 | 套件 | 覆盖 |
@@ -82,6 +83,7 @@ npx tsx --test src/data/__tests__/contract.test.ts \
 | `offlineQueue.test.ts` | 离线队列入队/flush/失败保留/剩余计数 |
 | `coachContext.test.ts` | 教练上下文拼装与数据来源隔离 |
 | `agentSync.test.ts` | `normalizeAgentBaseUrl`、`buildStepsPayload` 边界、`shouldSyncSteps` 60s 节流、`fetchAgentToken`（含密码可选参数向后兼容）、`pushSteps` 鉴权头与失败静默 |
+| `myDocs.test.ts` | 私有资料：`fmtBytes`、`guessMimeType` 回退、10MB 预检（边界/超限/空名）、`buildPrivateDocsDigest`（空白压缩、4 份上限、1200 字/4000 字预算、空文档跳过） |
 
 APK 产物校验（构建后脚本）：`aapt2 dump badging` 版本/versionCode；`apksigner verify --print-certs` 签名指纹一致（覆盖安装）；解包 `assets/index.android.bundle` 检查关键串（`/api/sync`、`/api/auth/login`、`wm.agent.account.v1`、`wm.agent.tombstones.v1`、中文文案 UTF-16LE）。
 

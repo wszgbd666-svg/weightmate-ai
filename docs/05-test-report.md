@@ -1,4 +1,4 @@
-> **历史文档（2026-12-03 旧产品阶段）**：以下为早期 App/Admin 测试记录；**最新测试与 TDD 报告见 `docs/sdd/06-tdd.md`（后端 74 passed / App 61 passed）**。
+> **历史文档（2026-12-03 旧产品阶段）**：以下为早期 App/Admin 测试记录；**最新测试与 TDD 报告见 `docs/sdd/06-tdd.md`（后端 93 passed / App 72 passed）**。
 
 # 05 · 测试报告
 

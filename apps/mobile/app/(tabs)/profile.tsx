@@ -501,6 +501,19 @@ export default function ProfileScreen() {
         )}
       </Card>
 
+      <SectionHeader title="我的私有资料" action="管理 ›" onAction={() => router.push('/my-files')} />
+      <Card onPress={() => router.push('/my-files')}>
+        <Row>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 14, fontWeight: '600' }}>体检报告 · 术后康复计划 · 饮食方案</Text>
+            <Text style={{ color: c.textTertiary, fontSize: 11.5, lineHeight: 16 }}>
+              每位用户独立保存，只有你自己能看到。上传后 AI 教练回答时会引用并注明出自哪份资料；网页端与 App 共用同一份资料库。
+            </Text>
+          </View>
+          <ChevronIcon color={c.textTertiary} />
+        </Row>
+      </Card>
+
       <SectionHeader title={t('profile.privacy')} />
       <Card>
         <Row>

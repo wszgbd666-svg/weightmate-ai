@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 版本 | v1.9（2026-12-23） |
-| 入口 | 网页 `/agent/#files`「我的私有资料」区块（导航「我的资料」） |
+| 入口 | 网页 `/agent/#files`「我的私有资料」区块（导航「我的资料」）；App v1.5.6「我的 → 我的私有资料」与 AI 教练入口（§9） |
 | 数据表 | `user_documents`（`agent/app/models.py`） |
 | 业务模块 | `agent/app/private_docs.py`、`agent/app/vision.py::ocr_image`、`agent/app/tools.py::_search_my_documents` |
 | 接口 | `POST /api/files`、`GET /api/files`、`GET /api/files/{id}`、`DELETE /api/files/{id}`（全部需登录） |
@@ -108,3 +108,19 @@
 - 未保存原始文件二进制（只保留解析文本）；如需下载原件可后续扩展对象存储；
 - 每个账号上限 20 份 / 单份 10MB，文本 12 万字、最多 160 块（超出截断）；
 - 检索为关键词 + 中文 bigram 评分（与知识库 RAG 一致，无向量库）；资料冲突与医疗判断仍以医生意见为准。
+
+## 9. App 端同步（v1.5.6 / versionCode 25）
+
+网页端私有资料功能同步到手机 App（`D:/wm` 独立工程，源码同步进 `apps/mobile`）：
+
+- **入口**：我的 →「我的私有资料」卡片（`app/(tabs)/profile.tsx`）→ 新页面 `app/my-files.tsx`；AI 教练页标题下方新增入口芯片（未上传显示「上传体检报告 / 康复计划…」，已上传显示「已上传 N 份私有资料 · 点击管理」）。
+- **客户端模块**：
+  - `src/lib/myDocs.ts`（纯函数）：`PRIVATE_DOC_KINDS`（auto + 5 类）、`fmtBytes`、`guessMimeType`、`validatePickedDoc`（10MB 预检）、`buildPrivateDocsDigest`（教练摘要：最多 4 份、每份 1200 字、总 4000 字，压缩空白、只保留标题/类型/摘要）。
+  - `src/lib/privateDocs.ts`：复用账号登录态（`loadAgentAccount` + `getAgentAuth`）调用 `/api/files`；`listMyDocs` / `uploadMyDoc`（FormData：file+title+kind，超时 120s）/ `getMyDoc` / `deleteMyDoc`；`loadMyDocsSummary`（教练页计数）；`loadPrivateDocsForCoach`（摘要缓存 90s，失败静默）。
+- **上传**：`expo-document-picker` 选 PDF / DOC / DOCX / TXT / MD / CSV / JSON / 图片；「拍照 / 相册」用 `expo-image-picker` + `expo-image-manipulator`（缩到 1600px JPEG 0.85）；可选标题、类型芯片（自动识别 / 体检报告 / 术后康复 / 饮食方案 / 训练计划 / 其他资料）；上传中禁用按钮并提示「解析中…」；成功后提示字数/段数并回到列表，失败显示服务端 `detail`。
+- **列表 / 原文 / 删除**：卡片显示类型标签、大小、上传日期、标题、原文件名与 `字数 / 段数`；「查看原文」底部弹窗 `Modal` 展示解析文本（可选中复制）；「删除」二次确认后调用 `DELETE` 并刷新；下拉刷新；未登录或登录失效显示引导去「我的 → 账号与云同步」。
+- **App 教练引用**：`CoachContext` 增加可选 `privateDocs` / `privateDocsNote`；发消息时若隐私开关「AI 数据共享」开启且账号已登录，附加 `loadPrivateDocsForCoach()` 结果（关闭共享则完全不上传，摘要只含标题、类型、文本节选，不含文件路径/ID）；`supabase/functions/ai-chat` 将 `context` 整体序列化为 `USER_DATA_JSON`，模型据此引用并注明《标题》。
+- **测试**：`src/lib/__tests__/myDocs.test.ts`（8 项：字节格式化、MIME 推断、10MB 校验、摘要长度/上限/空白处理）；App 单元测试合计 **72 passed**；`tsc --noEmit` 0 错误；`eslint .` 0 error（2 个既有 hook 依赖 warning）。
+- **线上契约验证**（`demo-recording/test_private_app_online.py`，2026-12-23）：注册临时账号 → 未登录 `GET /api/files` 401 → 按 App 的 multipart（`file` + `title` + `kind=report`）上传 TXT 201（类型识别为「体检 / 医疗报告」，51 字）→ 列表 1 份 / max 20 → 详情含原文 → 删除后列表为空。
+- **APK**：版本 1.5.6 / versionCode 25（新增原生依赖 `expo-document-picker ~13.0.3`，需重装 APK）；`app.json`、`android/app/build.gradle` 同步升级。`./gradlew assembleRelease` 构建成功（3m38s），产物 88,336,697 B、md5 `bab9b258382ec09d0435036bb56a8d28`；`aapt2 dump badging` = `versionCode='25' versionName='1.5.6'`；`apksigner` 证书指纹 `fac61745…` 与 1.5.5 一致（可覆盖安装）；`classes3.dex` 含 `expo/modules/documentpicker/DocumentPickerModule`，`assets/index.android.bundle` 含「我的私有资料」「上传并解析」「/api/files」「privateDocs」。
+- **发布**：旧包备份 `/root/bak/weightmate-1.5.5.apk`；新包已覆盖 `/var/www/downloads/weightmate.apk`（`Content-Length: 88336697` 校验一致）并同步仓库根 `weightmate-latest.apk`；安装地址不变：`https://app.zhinengzhuli.xyz/downloads/weightmate.apk`。

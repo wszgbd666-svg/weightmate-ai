@@ -115,7 +115,6 @@ export function useStepCount(): StepState {
           return;
         }
 
-        const today = localDateKey();
         let rec: DayRecord | null = null;
         try {
           rec = readRecord(await AsyncStorage.getItem(STORAGE_KEY));

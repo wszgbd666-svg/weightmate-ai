@@ -13,7 +13,6 @@ import type {
   ExerciseRecord,
   ExerciseType,
   FoodRecord,
-  HealthGoal,
   MealType,
   Profile,
   WeightRecord,

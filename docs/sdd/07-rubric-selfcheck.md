@@ -23,7 +23,7 @@
 | | 4 | 前端交互与联调 | 网页全功能单页（登录/聊天/语音/上传/看板/知识库/会话/导出）；`agent/static/*` | ✅ |
 | | 4 | 数据库与数据管理 | SQLModel 13+ 表；CRUD；增量迁移（`migrate.py` + `test_migration.py`） | ✅ |
 | | 3 | 技术综合度（加分：RAG/WS/定时/Token 等） | TF-IDF RAG（39 块）、WebSocket、21:00 定时任务+启动补跑、HMAC Token、邮箱+PBKDF2 | ✅ 4 类已覆盖（上限 3 分）；联网搜索/向量库可选未做 |
-| 5 落地与运行质量 | 3 | 现场演示效果 | 线上 `https://app.zhinengzhuli.xyz/agent/` + APK 1.5.5/24；`docs/demo-2min-script.md` + 备用录屏已录 | ✅ 现场前按清单彩排即可 |
+| 5 落地与运行质量 | 3 | 现场演示效果 | 线上 `https://app.zhinengzhuli.xyz/agent/` + APK 1.5.6/25；`docs/demo-2min-script.md` + 备用录屏已录 | ✅ 现场前按清单彩排即可 |
 | | 3 | 工程规范（结构/注释/部署文档） | `app/ models db security tools agent rag vision scheduler sync` 分层；`agent/README.md`、`docs/BUILD-APK.md`、`deploy/` | ✅ |
 | | 2 | 创新性 | 中医体质+营养融合、多端账号双向同步（client_id 幂等/墓碑/文档 LWW）、确认令牌 | ✅ |
 | 6 PPT 汇报 | 5 | 内容与逻辑（含 SDD/GitHub/语音视觉说明） | `docs/ppt/WeightMate-Agent-5min.pptx`（12 页正文无附录；TDD=第05页、技术加分=第09页、双创画像/收入=第11页，v1.8） | ✅ |

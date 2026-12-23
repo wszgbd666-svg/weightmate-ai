@@ -1,7 +1,8 @@
 import { assessPromptRisk, type ChatMessage, type MealType } from '@weightmate/shared';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +22,7 @@ import { askCoach, estimateFoodFromPhoto, type FoodEstimate } from '../../src/li
 import { aiErrorMessage } from '../../src/lib/errorMessage';
 import { buildCoachContext } from '../../src/lib/coachContext';
 import { isoFromParts, nowTime, todayIso } from '../../src/lib/datetime';
+import { loadMyDocsSummary, loadPrivateDocsForCoach } from '../../src/lib/privateDocs';
 import {
   canRecordVoice,
   cancelRecording,
@@ -52,8 +54,10 @@ export default function CoachScreen() {
   const { t, language } = useI18n();
   const app = useApp();
   const d = useDashboard();
+  const router = useRouter();
 
   const [messages, setMessages] = useState<CoachBubble[]>([]);
+  const [docsCount, setDocsCount] = useState<number | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -80,6 +84,23 @@ export default function CoachScreen() {
       stopSpeaking();
     };
   }, []);
+
+  // How many private documents are on this account — refreshed when the tab regains focus.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      void loadMyDocsSummary()
+        .then((summary) => {
+          if (alive) setDocsCount(summary ? summary.count : null);
+        })
+        .catch(() => {
+          /* offline or signed out — the chip just invites an upload */
+        });
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   // Bug 8: restore the transcript so closing the app does not lose the conversation.
   const loadChatHistory = app.loadChatHistory;
@@ -181,6 +202,15 @@ export default function CoachScreen() {
         safetyFlags: d.flags,
         aiDataSharing: app.preferences.aiDataSharing,
       });
+      // Private documents (体检报告 / 康复计划): attach condensed excerpts so the coach
+      // can answer from them. Skipped when the user turned AI data sharing off.
+      if (context.dataSharing !== 'disabled') {
+        const digest = await loadPrivateDocsForCoach().catch(() => null);
+        if (digest) {
+          context.privateDocs = digest.docs;
+          context.privateDocsNote = digest.note;
+        }
+      }
       const result = await askCoach({
         messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
         context,
@@ -406,6 +436,11 @@ export default function CoachScreen() {
           <Text style={{ color: c.textTertiary, fontSize: 12 }}>
             {d.dataDays > 0 ? t('coach.dataUsed', { days: d.dataDays }) : t('empty.ai')}
           </Text>
+          <Pressable onPress={() => router.push('/my-files')} hitSlop={6}>
+            <Text style={{ color: c.accent, fontSize: 12, fontWeight: '600' }}>
+              {docsCount && docsCount > 0 ? t('coach.myDocsCount', { count: docsCount }) : t('coach.myDocs')}
+            </Text>
+          </Pressable>
           {messages.length > 0 ? (
             <Text style={{ color: c.textTertiary, fontSize: 11 }}>{t('coach.deleteHint')}</Text>
           ) : null}
