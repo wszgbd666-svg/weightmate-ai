@@ -1,4 +1,5 @@
 import { Logo } from './Logo';
+import { AGENT_URL } from './links';
 
 const COLUMNS = [
   {
@@ -7,6 +8,7 @@ const COLUMNS = [
       { label: '产品功能', href: '#features' },
       { label: '产品界面', href: '#showcase' },
       { label: '使用介绍', href: '#how' },
+      { label: 'AI 智能体（网页版）', href: AGENT_URL },
       { label: '下载体验', href: '#download' },
     ],
   },

@@ -1,9 +1,10 @@
 'use client';
 
-import { Menu, X } from 'lucide-react';
+import { Menu, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Logo } from './Logo';
+import { AGENT_URL } from './links';
 
 const LINKS = [
   { href: '#features', label: '产品功能' },
@@ -62,16 +63,17 @@ export function Nav({ latestBuild }: { latestBuild: string | null }) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
-          {latestBuild ? (
-            <a href="#download" className="btn-primary !px-5 !py-2.5 text-[14px]">
-              立即体验
-            </a>
-          ) : (
-            <a href="#download" className="btn-primary !px-5 !py-2.5 text-[14px]">
-              立即体验
-            </a>
-          )}
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <a
+            href={AGENT_URL}
+            className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-4 py-2.5 text-[14px] font-semibold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100"
+          >
+            <Sparkles size={15} strokeWidth={2.2} />
+            进入 AI 智能体
+          </a>
+          <a href="#download" className="btn-primary !px-5 !py-2.5 text-[14px]">
+            立即体验
+          </a>
         </div>
 
         <button
@@ -103,9 +105,16 @@ export function Nav({ latestBuild }: { latestBuild: string | null }) {
             </a>
           ))}
           <a
+            href={AGENT_URL}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-brand-50 px-5 py-3.5 text-[15px] font-semibold text-brand-700"
+          >
+            <Sparkles size={16} strokeWidth={2.2} />
+            进入 AI 智能体
+          </a>
+          <a
             href="#download"
             onClick={() => setOpen(false)}
-            className="btn-primary mt-2 w-full"
+            className="btn-primary mt-1 w-full"
           >
             立即体验
           </a>

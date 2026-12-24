@@ -1,4 +1,5 @@
-import { Download as DownloadIcon } from 'lucide-react';
+import { Download as DownloadIcon, Sparkles } from 'lucide-react';
+import { AGENT_URL } from './links';
 
 export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
   return (
@@ -21,7 +22,7 @@ export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
                 健康管理之旅了吗？
               </h2>
               <p className="mt-4 max-w-[460px] text-[14.5px] leading-[1.8] text-white/60">
-                目前提供 Android 安装包，尚未上架应用商店。安装时会提示「未知来源应用」，允许即可。
+                目前提供 Android 安装包，尚未上架应用商店。安装时会提示「未知来源应用」，允许即可；不想安装也可以直接在浏览器里使用 AI 智能体。
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -40,6 +41,13 @@ export function DownloadCta({ buildUrl }: { buildUrl: string | null }) {
                     安装包即将上线
                   </span>
                 )}
+                <a
+                  href={AGENT_URL}
+                  className="inline-flex items-center gap-2 rounded-full border border-mint/40 bg-mint/10 px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-mint/20"
+                >
+                  <Sparkles size={17} strokeWidth={2.2} />
+                  在线使用 AI 智能体
+                </a>
                 <a
                   href="#faq"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[15px] font-semibold text-white/80 transition-colors hover:bg-white/5"

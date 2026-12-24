@@ -237,7 +237,6 @@ APK ：1.5.1 / versionCode 20 / 85MB / md5 740bb43f2f27fc72aa5164c2af528008（�
 
 ### 9.5 已知未完成 / 说明
 
-- 官网 Next.js 营销页未加 `/agent/` 导航入口（避免影响线上官网构建）。
 - 同步不含身体围度/饮水/睡眠/聊天记录；步数只做手机→账号今天。
 - App 的 AI 教练对话仍走原 Supabase `ai-chat`，未切到 FastAPI `/agent/`。
 - 真机语音/TTS/通知需在 Android 手机上人工验收（代码与包内验证已做）。

@@ -1,4 +1,5 @@
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight, Download, Sparkles } from 'lucide-react';
+import { AGENT_URL } from './links';
 import { PhoneMockup, ScreenHome } from './AppScreens';
 
 export function Hero({ latestBuild }: { latestBuild: string | null }) {
@@ -38,15 +39,25 @@ export function Hero({ latestBuild }: { latestBuild: string | null }) {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a href={latestBuild ? latestBuild : '#download'} className="btn-primary" download>
-              <Download size={18} strokeWidth={2.2} />
-              立即体验（Android）
+            <a href={AGENT_URL} className="btn-primary">
+              <Sparkles size={18} strokeWidth={2.2} />
+              进入 AI 智能体
             </a>
-            <a href="#features" className="btn-ghost">
+            <a href={latestBuild ? latestBuild : '#download'} className="btn-ghost" download>
+              <Download size={18} strokeWidth={2.2} />
+              下载 Android App
+            </a>
+            <a
+              href="#features"
+              className="inline-flex items-center gap-1 px-2 py-2 text-[14px] font-semibold text-brand-700 transition-colors hover:text-brand-800"
+            >
               了解产品功能
-              <ArrowRight size={17} strokeWidth={2.2} />
+              <ArrowRight size={16} strokeWidth={2.2} />
             </a>
           </div>
+          <p className="mt-3 text-[12.5px] text-ink-400">
+            无需安装：浏览器直接对话，查真实记录、语音提问、拍照识餐、上传体检/康复资料按你的资料回答。
+          </p>
 
           <div className="mt-10 grid max-w-[560px] grid-cols-1 gap-3 sm:grid-cols-3">
             {[
