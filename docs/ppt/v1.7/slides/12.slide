@@ -61,7 +61,7 @@
                         </Box>
                         <Box style={{ flex: 1, flexDirection: 'column' }}>
                             <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>Token 鉴权</Text>
-                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>HMAC-SHA256 过期令牌 + PBKDF2 密码哈希；401 / 403 单测</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>HMAC-SHA256 过期令牌 + pbkdf2_sha256 密码哈希；401 / 403 单测</Text>
                         </Box>
                     </Box>
 
@@ -71,7 +71,7 @@
                         </Box>
                         <Box style={{ flex: 1, flexDirection: 'column' }}>
                             <Text style={{ fontSize: 15.5, fontWeight: 'bold', color: '#124B36', lineHeight: 1.3 }}>可追溯</Text>
-                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>SDD 8 篇 / F-01~F-50；PR #1–#3；Actions 3 工作流</Text>
+                            <Text style={{ fontSize: 12.5, color: '#3F524A', lineHeight: 1.4, marginTop: 1 }}>SDD 11 份 / F-01~F-50；PR #1–#3；Actions 3 工作流</Text>
                         </Box>
                     </Box>
 
@@ -97,7 +97,7 @@
 
                 <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>
                     <Text style={{ width: 88, fontSize: 16, fontWeight: 'bold', color: '#1F6E4E', lineHeight: 1.5 }}>SDD 文档</Text>
-                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>8 篇 + F-01~F-50 + 一致性矩阵；任务对提交</Text>
+                    <Text style={{ flex: 1, fontSize: 13.5, color: '#3F524A', lineHeight: 1.45 }}>11 份 + F-01~F-50 + 一致性矩阵；任务对提交</Text>
                 </Box>
 
                 <Box style={{ height: 44, borderBottom: '1px solid #E5EBE8', paddingTop: 6, paddingBottom: 6, flexDirection: 'row', gap: 14 }}>

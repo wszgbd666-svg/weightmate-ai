@@ -76,7 +76,7 @@
 
             <Box style={{ height: 76, border: '1px solid #D6E0DB', borderRadius: 12, padding: '12px 20px', flexDirection: 'row', gap: 28 }}>
                 <Text style={{ width: 548, fontSize: 16, color: '#3F524A', lineHeight: 1.55 }}>
-                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>已有基础：</span>官网 + React Native App 1.5.5/24，含原生计步、语音转写、拍照识别食物
+                    <span style={{ fontWeight: 'bold', color: '#124B36' }}>已有基础：</span>官网 + React Native App 1.5.6/25，含原生计步、语音转写、拍照识别食物
                 </Text>
                 <Box style={{ width: 1, height: 48, background: '#E5EBE8' }} />
                 <Text style={{ width: 548, fontSize: 16, color: '#3F524A', lineHeight: 1.55 }}>

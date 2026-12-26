@@ -57,9 +57,9 @@ def make_terminal() -> None:
     fnote = font("consola.ttf", 19)
 
     rows = [
-        ("cd agent && python -m pytest -q", "82 passed in 5.28s"),
+        ("cd agent && python -m pytest -q", "93 passed"),
         ("npx tsc --noEmit", "0 errors"),
-        ("npx tsx --test src/**/__tests__/*.test.ts", "61 passed"),
+        ("npx tsx --test src/**/__tests__/*.test.ts", "72 passed"),
     ]
     y = 58
     for cmd, out in rows:
@@ -69,7 +69,7 @@ def make_terminal() -> None:
         y += 42
 
     d.text((24, y + 2), "#", font=fnote, fill=GREEN, anchor="lm")
-    d.text((44, y + 2), "GitHub Actions: quality · build · agent-tests   |   main 945454d",
+    d.text((44, y + 2), "GitHub Actions: quality · build · agent-tests   |   main fc02211",
            font=fnote, fill=DIM, anchor="lm")
 
     im.convert("RGB").save(ASSETS / "tdd_terminal.png")

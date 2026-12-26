@@ -27,12 +27,12 @@
 
             <Box style={{ width: 348, flexDirection: 'column' }}>
                 <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#8FE0BC', lineHeight: 1.4 }}>已交付</Text>
-                <Text style={{ fontSize: 18, color: '#F2FBF6', marginTop: 6, lineHeight: 1.55 }}>六类能力 · 44 个 API 路由 · 82 + 61 项自动化测试</Text>
+                <Text style={{ fontSize: 18, color: '#F2FBF6', marginTop: 6, lineHeight: 1.55 }}>六类能力 · 44 个 API 路由 · 93 + 72 项自动化测试</Text>
             </Box>
 
             <Box style={{ width: 348, flexDirection: 'column' }}>
                 <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#8FE0BC', lineHeight: 1.4 }}>真实在线</Text>
-                <Text style={{ fontSize: 18, color: '#F2FBF6', marginTop: 6, lineHeight: 1.55 }}>app.zhinengzhuli.xyz/agent/ 与 App 1.5.5/24 同账号同步</Text>
+                <Text style={{ fontSize: 18, color: '#F2FBF6', marginTop: 6, lineHeight: 1.55 }}>app.zhinengzhuli.xyz/agent/ 与 App 1.5.6/25 同账号同步</Text>
             </Box>
 
             <Box style={{ width: 352, flexDirection: 'column' }}>
