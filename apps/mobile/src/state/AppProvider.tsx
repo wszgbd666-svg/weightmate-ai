@@ -392,7 +392,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return optimistic;
         }
       }),
-    [withBusy],
+    [withBusy, scheduleSync],
   );
 
   const updateRecord = useCallback(
@@ -436,7 +436,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           );
         }
       }),
-    [withBusy],
+    [withBusy, scheduleSync],
   );
 
   const savePreferences = useCallback(async (patch: Partial<UserPreferences>) => {
