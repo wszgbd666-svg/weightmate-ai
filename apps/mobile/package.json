@@ -15,7 +15,7 @@
   "dependencies": {
     "@react-native-async-storage/async-storage": "1.23.1",
     "@supabase/supabase-js": "^2.47.10",
-    "@weightmate/shared": "file:./packages/shared",
+    "@weightmate/shared": "*",
     "expo": "~52.0.28",
     "expo-asset": "~11.0.5",
     "expo-clipboard": "~7.0.1",
